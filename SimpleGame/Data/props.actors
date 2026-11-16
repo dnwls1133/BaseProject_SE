@@ -1,0 +1,39 @@
+# id model role ground blocking tall shadowWidth
+version 1
+prop pillar Pillar static 0 1 1 100
+prop wall BrokenWall static 0 1 1 110
+prop arch Arch static 0 1 1 160
+prop statue Statue static 0 1 1 100
+prop grave Grave static 0 1 0 65
+prop cart Cart static 0 1 0 110
+prop fence Fence static 0 1 0 90
+prop fungal FungalColony fungal 0 1 1 100
+prop roots Roots static 0 1 0 85
+prop brazier Brazier brazier 0 1 0 80
+prop shrine Shrine shrine 0 0 0 100
+prop debris Debris static 1 0 0 60
+prop corpse Corpse static 1 0 0 65
+prop dead_tree DeadTree static 0 1 1 130
+prop blighted_tree BlightedTree fungal 0 1 1 135
+
+prop blood_chapel BloodChapel static 0 1 1 140
+prop union_storehouse UnionStorehouse static 0 1 1 140
+prop mycelium_sanctum MyceliumSanctum static 0 1 1 140
+prop blood_observatory BloodObservatory static 0 1 1 140
+prop purge_bastion PurgeBastion static 0 1 1 140
+footprint blood_chapel 1
+footprint union_storehouse 1
+footprint mycelium_sanctum 1
+footprint blood_observatory 1
+footprint purge_bastion 1
+prop ledger_table Cart static 0 1 0 95
+prop ration_board Fence static 0 1 0 75
+prop boundary_marker Roots static 0 1 0 60
+
+# Runtime GLB prefab binding is defined in Resources/models.catalog.
+prop supply_crate Cart static 0 1 0 65
+prop supply_barrel Cart static 0 1 0 65
+prop meadow_grass Roots static 1 0 0 30
+prop marsh_reeds Roots static 0 0 0 45
+prop hive_eggs FungalColony fungal 0 1 0 75
+prop wild_rock Pillar static 0 1 0 75
