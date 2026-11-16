@@ -190,7 +190,9 @@ void WorldSociety::BuildNpcPath(Npc& npc, Point goal, const RandomLevelMap& map)
             {
                 const int x = current % map.Width + offset[0];
                 const int y = current / map.Width + offset[1];
-                if (!map.CanStand(x + .5f, y + .5f))
+                if (!map.CanStand(x + .5f, y + .5f) ||
+                    !map.CanTravel(current % map.Width + .5f, current / map.Width + .5f,
+                                   x + .5f, y + .5f))
                 {
                     continue;
                 }
@@ -687,6 +689,20 @@ void WorldSociety::WildlifeDamage(const std::string& source, int target, float a
                                   WorldSimulation& world)
 {
     Damage(-1, target, amount, world, source);
+    if (target < 0 || target >= static_cast<int>(npcs.size()) ||
+        source.rfind("monster_", 0) != 0 || !npcs[target].Alive())
+    {
+        return;
+    }
+    auto& victim = npcs[target];
+    const int monster = std::stoi(source.substr(8));
+    victim.wildTarget = monster;
+    victim.target = -1;
+    victim.windup = 0;
+    victim.action = victim.health < 30 || victim.traits[0] < .5f ? Action::Flee : Action::Combat;
+    victim.wildDecision = 0;
+    Record("combat_response", source, victim.id, "hit", ActionName(victim.action),
+           "피격 즉시 야외 위협을 인지하고 대응");
 }
 
 void WorldSociety::WildlifeRecord(const std::string& source, const std::string& target,

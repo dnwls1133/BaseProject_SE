@@ -306,7 +306,19 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
     if (n.wildDecision <= 0 && n.windup <= 0)
     {
         const int previous = n.wildTarget;
-        n.wildTarget = -1;
+        bool keepTarget = n.wildTarget >= 0 && n.wildTarget < int(enemies.size());
+        if (keepTarget)
+        {
+            const auto& current = enemies[n.wildTarget];
+            keepTarget = !current.dead && current.IsActive() &&
+                         society.WildlifeAffinity(n.faction, current.type.id) < 0 &&
+                         std::hypot(n.x - current.x, n.y - current.y) <= 16 &&
+                         map.Visible(n.x, n.y, current.x, current.y);
+        }
+        if (!keepTarget)
+        {
+            n.wildTarget = -1;
+        }
         float best = n.action == WorldSociety::Action::Combat && n.target >= 0 ? 3.f : 7.f;
         int woundedAlly = -1;
         for (const auto& candidate : EcologyNearby(n.x, n.y))
@@ -323,14 +335,15 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
             {
                 woundedAlly = candidate.second;
             }
-            if (!e.dead && distance < best && society.WildlifeAffinity(n.faction, e.type.id) < 0 &&
+            if (!keepTarget && !e.dead && distance < best &&
+                society.WildlifeAffinity(n.faction, e.type.id) < 0 &&
                 map.Visible(n.x, n.y, e.x, e.y))
             {
                 best = distance;
                 n.wildTarget = candidate.second;
             }
         }
-        n.wildDecision = .5f;
+        n.wildDecision = keepTarget ? 1.5f : 1.f;
         if (n.wildTarget < 0 && woundedAlly >= 0 && n.cooldown <= 0 && n.food > 2 &&
             n.traits[2] >= .45f)
         {
@@ -367,8 +380,8 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
     {
         n.action = WorldSociety::Action::Flee;
         n.windup = 0;
-        const float dx = n.x - e.x, dy = n.y - e.y, length = std::max(.01f, std::hypot(dx, dy));
-        society.WildlifeMove(n, {n.x + dx / length * 6, n.y + dy / length * 6}, dt, map);
+        const auto& home = society.Regions()[n.home];
+        society.WildlifeMove(n, {home.x, home.y}, dt, map);
         return true;
     }
     n.action = WorldSociety::Action::Combat;

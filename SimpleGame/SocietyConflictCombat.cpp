@@ -108,16 +108,19 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
     }
     int target = -1;
     float nearest = 14;
+    float targetScore = 14;
     Point goal{n.x, n.y};
     for (int other : Nearby(n))
     {
         const auto& enemy = npcs[other];
         const float distance = std::hypot(enemy.x - n.x, enemy.y - n.y);
-        if (enemy.faction != n.faction && distance < nearest &&
+        const float score = distance - (other == n.target ? 1.5f : 0.f);
+        if (enemy.faction != n.faction && score < targetScore &&
             map.Visible(n.x, n.y, enemy.x, enemy.y))
         {
             target = other;
             nearest = distance;
+            targetScore = score;
             goal = {enemy.x, enemy.y};
         }
     }

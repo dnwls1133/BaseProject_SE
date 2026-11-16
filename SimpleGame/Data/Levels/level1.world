@@ -181,7 +181,7 @@ village pilgrimage 14 20
 village graves 14 20
 village cathedral 14 20
 village growth 14 20
-wilderness 100 4 12 18 3 penitent bellkeeper crawler
+wilderness 40 30 12 18 3 penitent bellkeeper crawler
 patch 1 54 62 15 13
 patch 1 128 62 15 13
 patch 1 202 62 15 13
