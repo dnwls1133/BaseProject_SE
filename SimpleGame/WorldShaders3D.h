@@ -240,17 +240,22 @@ void main()
         filtered += texture(shadowMap, vec3(sc.xy + stepSize, depth));
         visibility = .22 + .78 * filtered * .25;
     }
-    vec3 lighting = vec3(.24, .29, .32) +
-                    vec3(.88, .81, .68) * max(dot(n, lightDirection), 0.0) * visibility;
+    vec3 lighting = vec3(.35, .38, .39) +
+                    vec3(.79, .74, .62) * max(dot(n, lightDirection), 0.0) * visibility;
+    if (color.a < .99)
+    {
+        lighting += vec3(.10, .12, .12);
+    }
     for (int i = 0; i < lampCount; ++i)
     {
         vec3 d = lampPosition[i] - worldPosition;
         float distance2 = dot(d, d);
-        if (distance2 < 100.0)
+        if (distance2 < 36.0)
         {
             vec3 direction = d * inversesqrt(max(distance2, .0001));
-            float falloff = 1.0 - smoothstep(36.0, 100.0, distance2);
-            lighting += lampColor[i] * max(dot(n, direction), 0.0) * falloff / (1.0 + distance2 * .22);
+            float falloff = 1.0 - smoothstep(9.0, 36.0, distance2);
+            lighting += lampColor[i] * max(dot(n, direction), 0.0) * falloff /
+                        (1.0 + distance2 * .32);
         }
     }
     vec3 result = base * lighting;
@@ -279,17 +284,19 @@ void main()
     }
     if (material == 8 || material == 11)
     {
-        result = base * (1.7 + .35 * sin(time * 5.0 + worldPosition.y * 4.0));
+        float pulse = .5 + .5 * sin(time * 5.0 + worldPosition.y * 4.0);
+        result = base * (material == 8 ? 2.5 + .45 * pulse : 1.7 + .35 * pulse);
     }
     if (material == 9)
     {
         float veins = sin(worldPosition.x * 5.0 + sin(worldPosition.z * 3.0)) *
                       sin(worldPosition.z * 4.0 + time * .3);
         result *= .82 + .18 * smoothstep(-.2, .4, veins);
-        result += vec3(.09, .008, .02) * (1.0 + sin(time + worldPosition.x));
+        float sporeGlow = smoothstep(.90, .985, noise(worldPosition * 9.0));
+        result += vec3(.95, .09, .22) * sporeGlow * (1.1 + .25 * sin(time * 2.0));
     }
-    float fog = smoothstep(18.0, 62.0, length(worldPosition.xz - focus.xz)) * .68;
-    outputColor = vec4(mix(result, vec3(.055, .073, .078), fog), 1.0);
+    float fog = smoothstep(28.0, 82.0, length(worldPosition.xz - focus.xz)) * .48;
+    outputColor = vec4(mix(result, vec3(.075, .09, .092), fog), 1.0);
 }
 )GLSL";
 } // namespace WorldShaders3D

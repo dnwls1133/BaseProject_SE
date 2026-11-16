@@ -163,7 +163,7 @@ uniform int extractLight;
 vec3 sampleLight(vec2 p)
 {
     vec3 c = texture(sourceImage, p).rgb;
-    return extractLight == 1 ? max(c - vec3(.56), 0.) : c;
+    return extractLight == 1 ? max(c - vec3(.82), 0.) : c;
 }
 
 void main()
@@ -217,11 +217,11 @@ void main()
 {
     vec3 c = antialias() + texture(bloom, uv).rgb * .40;
     float light = luma(c);
-    c = mix(vec3(light), c, .86);
+    c = mix(vec3(light), c, .90);
     c *= mix(vec3(.86, .99, 1.055), vec3(1.06, 1.015, .94), smoothstep(.08, .65, light));
     c = 1. - exp(-c * 1.18);
     float vignette = smoothstep(.27, .78, length((uv - .5) * vec2(1.05, .88)));
-    c *= 1. - vignette * .31;
+    c *= 1. - vignette * .20;
     float grain =
         fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233)) + floor(time * 12.)) * 43758.5453) -
         .5;

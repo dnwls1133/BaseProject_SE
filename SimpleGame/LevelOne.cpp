@@ -680,29 +680,52 @@ void LevelOne::DrawGround(Renderer& r)
             {
                 continue;
             }
+            const float centerX = (x + .5f) * size;
+            const float centerZ = (y + .5f) * size;
+            const float coverage =
+                cell.scar > 0 ? .95f : std::min(1.f, .15f + cell.density * 1.5f);
             for (int part = 0; part < 4; ++part)
             {
-                const float px = (x + .25f + (part % 2) * .5f) * size;
-                const float py = (y + .25f + (part / 2) * .5f) * size;
-                if (!map.CanStand(px, py))
+                const float angle = part * 1.5708f + float((x * 13 + y * 7) % 11) * .13f;
+                const float spread = size * (.12f + .13f * (part % 2));
+                const float px = centerX + std::cos(angle) * spread;
+                const float pz = centerZ + std::sin(angle) * spread;
+                if (!map.CanStand(px, pz))
                 {
                     continue;
                 }
-                const float coverage =
-                    cell.scar > 0 ? .95f : std::min(1.f, .15f + cell.density * 1.5f);
-                const float radius = size * .34f * coverage;
+                const float radius = size * (.20f + .025f * (part % 3)) * coverage;
+                const float wobble = .88f + .12f * std::sin(time * .9f + part + x * .7f + y);
                 r.Submit3D(1,
-                           Mat4::Translation({px, Terrain3D::Height(px, py) + .025f, py}) *
-                               Mat4::Scale({radius, .055f, radius}),
-                           cell.scar > 0 ? Color(.07f, .065f, .06f) : Color(.29f, .055f, .13f),
+                           Mat4::Translation({px, Terrain3D::Height(px, pz) + .025f, pz}) *
+                               Mat4::Rotation({0, 1, 0}, angle) *
+                               Mat4::Scale({radius * 1.35f * wobble, .018f, radius * .62f}),
+                           cell.scar > 0 ? Color(.09f, .085f, .075f) : Color(.24f, .045f, .105f),
                            cell.scar > 0 ? Material::Earth : Material::Organic);
-                if (cell.fire > 0)
+                if (cell.fire > 0 && part < 2)
                 {
+                    const float flamePhase = time * 7.f + x * 1.7f + y * 2.3f + part;
+                    const float flameHeight = .38f + .13f * (1.f + std::sin(flamePhase));
+                    const float flameWidth = .10f + .025f * (1.f + std::sin(flamePhase * .73f));
+                    const Vec3 flameBase{px, Terrain3D::Height(px, pz) + flameHeight * .5f, pz};
+                    r.Submit3D(3,
+                               Mat4::Translation(flameBase) *
+                                   Mat4::Rotation({0, 1, 0}, angle) *
+                                   Mat4::Scale({flameWidth, flameHeight, flameWidth}),
+                               Color(1.35f, .19f, .025f), Material::Flame);
                     r.Submit3D(1,
-                               Mat4::Translation({px, Terrain3D::Height(px, py) + .4f, py}) *
-                                   Mat4::Scale({.22f, .65f, .22f}),
-                               Color(.9f, .23f, .025f), Material::Flame);
+                               Mat4::Translation({px, flameBase.y - flameHeight * .2f, pz}) *
+                                   Mat4::Scale({flameWidth * .42f, flameHeight * .32f,
+                                                flameWidth * .42f}),
+                               Color(1.8f, .62f, .11f), Material::Flame);
                 }
+            }
+            const float focusX = centerX - cx;
+            const float focusZ = centerZ - cy;
+            if (cell.fire > 0 && focusX * focusX + focusZ * focusZ < 196.f)
+            {
+                r.Light3D({centerX, Terrain3D::Height(centerX, centerZ) + .45f, centerZ},
+                          Color(1.8f, .34f, .07f));
             }
         }
     }
@@ -715,10 +738,15 @@ void LevelOne::DrawAtmosphere(Renderer& r)
         float x = cx + std::sin(i * 2.399f) * float(i % 17 + 2),
               z = cy + std::cos(i * 2.399f) * float(i % 17 + 2);
         float height = 1.3f + std::sin(time * .35f + i) * .9f;
+        const float drift = time * (.18f + (i % 5) * .025f) + i * .7f;
+        x += std::sin(drift) * .35f;
+        z += std::cos(drift * .83f) * .35f;
+        const float scale = .035f + (i % 4) * .006f;
         r.Submit3D(1,
                    Mat4::Translation({x, Terrain3D::Height(x, z) + height, z}) *
-                       Mat4::Scale({.035f, .035f, .035f}),
-                   Color(.45f, .28f, .22f), Material::SoftLight);
+                       Mat4::Rotation({0, 1, 0}, drift) *
+                       Mat4::Scale({scale * .65f, scale * 2.2f, scale * .55f}),
+                   Color(.42f, .25f, .19f), Material::SoftLight);
     }
 }
 
@@ -861,7 +889,7 @@ void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
     if (prop.type.tall && prop.Depth() > player.Depth() &&
         std::abs(hero.x - p.x) < 60 * prop.scale && hero.y < p.y && hero.y > p.y - 180 * prop.scale)
     {
-        tint.a = .35f;
+        tint.a = .30f;
     }
     Pose3D pose;
     pose.time = time;
