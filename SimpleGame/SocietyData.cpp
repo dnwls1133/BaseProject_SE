@@ -2,6 +2,7 @@
 #include "WorldSociety.h"
 #include "ContentData.h"
 #include "LevelData.h"
+#include "Profiler.h"
 #include "RandomLevelMap.h"
 #include <algorithm>
 #include <cmath>
@@ -346,6 +347,125 @@ void WorldSociety::Load(const std::string& root, const std::string& file, const 
     *this = std::move(loaded);
 }
 
+namespace
+{
+bool BuildActivitySlots(WorldSociety::LifePlace& place, Point position, int searchRadius,
+                        const RandomLevelMap& map)
+{
+    place.slots.clear();
+    const bool resting = place.kind == "rest";
+    for (int slot = 0; slot < place.capacity; ++slot)
+    {
+        const float angle = slot * 6.2831853f / place.capacity;
+        const Point desired = resting
+                                  ? Point{position.x + (slot % 4 - 1.5f) * 1.6f,
+                                          position.y + (slot / 4 - 1.f) * 2.2f}
+                                  : Point{position.x + std::cos(angle) * 1.4f,
+                                          position.y + std::sin(angle) * 1.4f};
+        const int centerX = static_cast<int>(std::floor(desired.x));
+        const int centerY = static_cast<int>(std::floor(desired.y));
+        Point best = position;
+        float score = 1e9f;
+        for (int y = centerY - searchRadius; y <= centerY + searchRadius; ++y)
+        {
+            for (int x = centerX - searchRadius; x <= centerX + searchRadius; ++x)
+            {
+                const Point candidate{x + .5f, y + .5f};
+                const float distance = std::hypot(desired.x - candidate.x, desired.y - candidate.y);
+                if (distance >= score || !map.Walkable(x, y))
+                {
+                    continue;
+                }
+                const bool occupied = std::any_of(place.slots.begin(), place.slots.end(),
+                                                  [&](Point used)
+                                                  {
+                                                      const float dx = used.x - candidate.x;
+                                                      const float dy = used.y - candidate.y;
+                                                      const bool overlapsBed =
+                                                          std::abs(dx) < 1.2f &&
+                                                          std::abs(dy) < 2.f;
+                                                      return resting ? overlapsBed
+                                                                     : std::hypot(dx, dy) < .9f;
+                                                  });
+                if (!occupied && map.CanTravel(position.x, position.y, candidate.x, candidate.y))
+                {
+                    best = candidate;
+                    score = distance;
+                }
+            }
+        }
+        if (score >= 1e8f)
+        {
+            return false;
+        }
+        place.slots.push_back(best);
+    }
+    return true;
+}
+
+void ReconcileActivityPlace(WorldSociety::LifePlace& place, const RandomLevelMap& map)
+{
+    constexpr int NearbyRadius = 4;
+    constexpr int ExpandedRadius = 8;
+    constexpr int ApproachRadius = 10;
+    const Point original = place.position;
+    if (map.CanStand(original.x, original.y))
+    {
+        if (BuildActivitySlots(place, original, NearbyRadius, map))
+        {
+            return;
+        }
+        if (BuildActivitySlots(place, original, ExpandedRadius, map))
+        {
+            Profile::Event("activity_slots_recovered",
+                           "place=" + place.id + " strategy=expanded slots=" +
+                               std::to_string(place.slots.size()));
+            return;
+        }
+    }
+
+    // A valid approach must also leave enough room for the full facility capacity.
+    struct Approach
+    {
+        Point position;
+        float distance;
+    };
+    std::vector<Approach> approaches;
+    const int centerX = static_cast<int>(std::floor(original.x));
+    const int centerY = static_cast<int>(std::floor(original.y));
+    for (int y = centerY - ApproachRadius; y <= centerY + ApproachRadius; ++y)
+    {
+        for (int x = centerX - ApproachRadius; x <= centerX + ApproachRadius; ++x)
+        {
+            const Point candidate{x + .5f, y + .5f};
+            const float distance = std::hypot(candidate.x - original.x, candidate.y - original.y);
+            if (distance > 0 && distance < ApproachRadius && map.Walkable(x, y))
+            {
+                approaches.push_back({candidate, distance});
+            }
+        }
+    }
+    std::stable_sort(approaches.begin(), approaches.end(), [](const Approach& a, const Approach& b)
+                     {
+                         return a.distance < b.distance;
+                     });
+    for (const auto& approach : approaches)
+    {
+        if (BuildActivitySlots(place, approach.position, NearbyRadius, map) ||
+            BuildActivitySlots(place, approach.position, ExpandedRadius, map))
+        {
+            place.position = approach.position;
+            Profile::Event("activity_slots_recovered",
+                           "place=" + place.id + " strategy=nearby_approach slots=" +
+                               std::to_string(place.slots.size()));
+            return;
+        }
+    }
+    ContentData::Require(false, "activity slots are inaccessible: " + place.id +
+                                    " capacity=" + std::to_string(place.capacity));
+}
+} // namespace
+
 void WorldSociety::ReconcilePositions(const RandomLevelMap& map)
 {
     pathRequests.clear();
@@ -382,69 +502,7 @@ void WorldSociety::ReconcilePositions(const RandomLevelMap& map)
     }
     for (auto& place : places)
     {
-        if (!map.CanStand(place.position.x, place.position.y))
-        {
-            float best = 1e9f;
-            Point target = place.position;
-            for (const auto& cell : map.reachable)
-            {
-                float d =
-                    std::hypot(cell.x + .5f - place.position.x, cell.y + .5f - place.position.y);
-                if (d < best)
-                {
-                    best = d;
-                    target = {cell.x + .5f, cell.y + .5f};
-                }
-            }
-            ContentData::Require(best < 10,
-                                 "activity place has no reachable approach: " + place.id);
-            place.position = target;
-        }
-    }
-    for (auto& place : places)
-    {
-        place.slots.clear();
-        for (int slot = 0; slot < place.capacity; ++slot)
-        {
-            const float angle = slot * 6.2831853f / place.capacity;
-            const float radius = place.kind == "rest" ? 2.2f : 1.4f;
-            const Point desired = place.kind == "rest"
-                                      ? Point{place.position.x + (slot % 4 - 1.5f) * 1.6f,
-                                              place.position.y + (slot / 4 - 1.f) * 2.2f}
-                                      : Point{place.position.x + std::cos(angle) * radius,
-                                              place.position.y + std::sin(angle) * radius};
-            Point best = place.position;
-            float score = 1e9f;
-            for (int y = -4; y <= 4; ++y)
-            {
-                for (int x = -4; x <= 4; ++x)
-                {
-                    Point candidate{std::floor(desired.x) + x + .5f,
-                                    std::floor(desired.y) + y + .5f};
-                    if (!map.CanTravel(place.position.x, place.position.y, candidate.x,
-                                       candidate.y))
-                    {
-                        continue;
-                    }
-                    bool occupied = false;
-                    for (const auto& used : place.slots)
-                    {
-                        occupied |= place.kind == "rest" ? std::abs(used.x - candidate.x) < 1.2f &&
-                                                               std::abs(used.y - candidate.y) < 2.f
-                                                         : std::hypot(used.x - candidate.x,
-                                                                      used.y - candidate.y) < .9f;
-                    }
-                    const float d = std::hypot(desired.x - candidate.x, desired.y - candidate.y);
-                    if (!occupied && d < score)
-                    {
-                        best = candidate;
-                        score = d;
-                    }
-                }
-            }
-            ContentData::Require(score < 1e8f, "activity slot is inaccessible: " + place.id);
-            place.slots.push_back(best);
-        }
+        ReconcileActivityPlace(place, map);
     }
     for (auto& r : regions)
     {

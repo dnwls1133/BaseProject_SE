@@ -258,7 +258,9 @@ class LevelOne
     std::vector<Enemy> enemies;
     std::list<Drop> drops;
     std::vector<Prop> props;
-    std::vector<Renderer::MeshVertex> minimapBackground;
+    std::vector<Renderer::MeshVertex> minimapOverview, minimapLocal;
+    int minimapLocalX = 0, minimapLocalY = 0;
+    bool minimapLocalReady = false, minimapOverviewShown = false;
     void BuildMinimapBackground();
     std::list<FloatingText> numbers;
     bool keys[256] = {};

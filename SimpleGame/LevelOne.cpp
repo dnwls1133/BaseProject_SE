@@ -10,6 +10,21 @@
 #include <filesystem>
 #include <random>
 
+namespace
+{
+constexpr int LocalMinimapSpan = 48;
+constexpr float MinimapSize = 168;
+constexpr float MinimapPadding = 12;
+constexpr float MinimapHeaderHeight = 32;
+constexpr float MinimapWidth = MinimapSize + MinimapPadding * 2;
+constexpr float MinimapHeight = MinimapHeaderHeight + MinimapSize + 30;
+
+std::string PositionLabel(int x, int y)
+{
+    return "X " + std::to_string(x) + "  Y " + std::to_string(y);
+}
+} // namespace
+
 LevelOne::LevelOne()
 {
     player.update = [this](float dt)
@@ -365,6 +380,10 @@ void LevelOne::Key(unsigned char key, bool down)
     {
         Interact();
     }
+    else if (key == 'm')
+    {
+        minimapOverviewShown = !minimapOverviewShown;
+    }
     else if (key == 'q')
     {
         if (stats.Heal())
@@ -643,9 +662,10 @@ void LevelOne::Render(Renderer& r)
     Profile::Set(Profile::Metric::Paused, paused || statPanel || stats.health <= 0 ? 1 : 0);
     simulation.RecordMetrics(
         map.DistrictAt(static_cast<int>(player.x), static_cast<int>(player.y)).id);
-    minimap.SetVisible(r.Width() >= 900);
-    minimap.SetPosition(r.Width() - 184.f, 16);
-    minimapGroup->SetClipRect({minimap.x, minimap.y, minimap.x + 158, minimap.y + 176});
+    minimap.SetVisible(r.Width() >= 560 && r.Height() >= 430);
+    minimap.SetPosition(r.Width() - MinimapWidth - 18, 16);
+    minimapGroup->SetClipRect(
+        {minimap.x, minimap.y, minimap.x + MinimapWidth, minimap.y + MinimapHeight});
     camera3D.Update({cx, Terrain3D::Height(cx, cy) + .6f, cy}, r.Width(), r.Height());
     r.UseWorld3D(camera3D);
     scene.Render(r, time, {(cx - cy) * 32 - r.Width() * .5f, (cx + cy) * 16 - r.Height() * .5f});
@@ -952,6 +972,11 @@ void LevelOne::DrawUI(Renderer& r)
            "Lv." + std::to_string(stats.level) + "  체력 " + std::to_string(stats.health) + " / " +
                std::to_string(stats.MaximumHealth()),
            ink, 18);
+    if (!minimap.IsVisible())
+    {
+        const auto position = PositionLabel(static_cast<int>(player.x), static_cast<int>(player.y));
+        r.Text(std::min(330.f, r.Width() - 12.f) - r.TextWidth(position, 14), 73, position, gold, 14);
+    }
     r.Rect(32, 84, 298, 10, Color(.13f, .07f, .07f));
     r.Rect(32, 84, 298.f * stats.health / stats.MaximumHealth(), 10, Color(.68f, .16f, .19f));
     const float experience = stats.level >= stats.rules.maximumLevel
@@ -965,8 +990,10 @@ void LevelOne::DrawUI(Renderer& r)
     }
     if (noticeTime > 0)
     {
-        r.Panel(18, 136, std::min(620.f, r.Width() - 36.f), 92);
-        r.WrappedText(32, 164, std::min(590.f, r.Width() - 64.f), notice, ink, 18);
+        const float available = minimap.IsVisible() ? minimap.x - 30 : r.Width() - 36.f;
+        const float width = std::min(620.f, available);
+        r.Panel(18, 136, width, 92);
+        r.WrappedText(32, 164, width - 28, notice, ink, 18);
     }
     const auto minute = simulation.Minute();
     r.Text(26, r.Height() - 112.f,
@@ -983,29 +1010,29 @@ void LevelOne::DrawUI(Renderer& r)
            gold, 17);
 }
 
-void LevelOne::BuildMinimapBackground()
+namespace
+{
+void BuildMinimapTerrain(const RandomLevelMap& map, std::vector<Renderer::MeshVertex>& mesh,
+                         int left, int top, int width, int height, int stride, float cellSize)
 {
     Profile::Add(Profile::Metric::MinimapCacheBuild);
-    Profile::Add(Profile::Metric::MinimapTiles, double(map.Width) * map.Height);
-    // Downsample large maps for the fixed-size panel, preserving narrow roads.
-    minimapBackground.clear();
-    const int longestSide = std::max(map.Width, map.Height);
-    const float cellSize = 122.f / longestSide;
-    const int stride = longestSide > 512 ? (longestSide + 255) / 256 : 1;
-    const int columns = (map.Width + stride - 1) / stride;
+    Profile::Add(Profile::Metric::MinimapTiles, double(width) * height);
+    mesh.clear();
+    const int columns = (width + stride - 1) / stride;
     std::vector<int> row(columns);
-    for (int y = 0; y < map.Height; y += stride)
+    for (int y = 0; y < height; y += stride)
     {
-        const int endY = std::min(y + stride, map.Height);
+        const int endY = std::min(y + stride, height);
         for (int col = 0; col < columns; ++col)
         {
-            const int x = col * stride, endX = std::min(x + stride, map.Width);
-            int tile = map.Tile((x + endX - 1) / 2, (y + endY - 1) / 2);
-            for (int sy = y; tile != 4 && sy < endY; ++sy)
+            const int x = col * stride, endX = std::min(x + stride, width);
+            int tile = map.Tile(left + (x + endX - 1) / 2, top + (y + endY - 1) / 2);
+            // Preserve narrow roads when sampling the overview.
+            for (int sy = y; stride > 1 && tile != 4 && sy < endY; ++sy)
             {
                 for (int sx = x; sx < endX; ++sx)
                 {
-                    if (map.Tile(sx, sy) == 4)
+                    if (map.Tile(left + sx, top + sy) == 4)
                     {
                         tile = 4;
                         break;
@@ -1028,63 +1055,128 @@ void LevelOne::BuildMinimapBackground()
             {
                 ++col;
             }
-            const Color color = tile == 2   ? Color(.19f, .35f, .36f)
-                                : tile == 4 ? Color(.49f, .40f, .25f)
-                                : tile == 1 ? Color(.40f, .41f, .34f)
-                                            : Color(.23f, .29f, .22f);
-            const float left = begin * stride * cellSize;
-            const float right = std::min(col * stride, map.Width) * cellSize;
-            const float top = y * cellSize, bottom = endY * cellSize;
-            for (Point point : {Point{left, top}, Point{right, top}, Point{right, bottom},
-                                Point{left, top}, Point{right, bottom}, Point{left, bottom}})
+            const Color color = tile == 2   ? Color(.19f, .39f, .44f)
+                                : tile == 4 ? Color(.57f, .45f, .29f)
+                                : tile == 1 ? Color(.42f, .43f, .38f)
+                                            : Color(.24f, .30f, .23f);
+            const float x0 = begin * stride * cellSize;
+            const float x1 = std::min(col * stride, width) * cellSize;
+            const float y0 = y * cellSize, y1 = endY * cellSize;
+            for (Point point : {Point{x0, y0}, Point{x1, y0}, Point{x1, y1},
+                                Point{x0, y0}, Point{x1, y1}, Point{x0, y1}})
             {
-                minimapBackground.push_back(
-                    {point.x, point.y, color.r, color.g, color.b, color.a, 0, 0, 0});
+                mesh.push_back({point.x, point.y, color.r, color.g, color.b, color.a, 0, 0, 0});
             }
         }
     }
+}
+} // namespace
+
+void LevelOne::BuildMinimapBackground()
+{
+    const int longestSide = std::max(map.Width, map.Height);
+    const int stride = longestSide > 512 ? (longestSide + 255) / 256 : 1;
+    BuildMinimapTerrain(map, minimapOverview, 0, 0, map.Width, map.Height, stride,
+                        MinimapSize / longestSide);
+    minimapLocalReady = false;
 }
 
 void LevelOne::DrawMinimap(Renderer& r)
 {
     PROFILE_SCOPE(Minimap);
-    Profile::Set(Profile::Metric::MinimapCacheVertices, double(minimapBackground.size()));
-    const Color gold(.78f, .64f, .39f), muted(.60f, .65f, .61f);
-    if (r.Width() >= 900)
+    const Color gold(1.f, .83f, .32f), ink(.89f, .91f, .85f);
+    const Color dark(.06f, .08f, .07f);
+    const float mapX = minimap.x + MinimapPadding, mapY = minimap.y + MinimapHeaderHeight;
+    const int playerX = static_cast<int>(player.x), playerY = static_cast<int>(player.y);
+    r.Panel(minimap.x, minimap.y, MinimapWidth, MinimapHeight);
+    r.Text(mapX, minimap.y + 22, minimapOverviewShown ? "전체 지도" : "주변 지도", ink, 16);
+    const std::string toggle = minimapOverviewShown ? "[M] 주변" : "[M] 전체";
+    r.Text(mapX + MinimapSize - r.TextWidth(toggle, 13), minimap.y + 22, toggle, ink, 13);
+    r.Rect(mapX, mapY, MinimapSize, MinimapSize, dark);
+
+    Point origin{mapX, mapY};
+    int left = 0, top = 0;
+    const float scale = MinimapSize /
+                        (minimapOverviewShown ? std::max(map.Width, map.Height) : LocalMinimapSpan);
+    if (minimapOverviewShown)
     {
-        float cellSize = 122.f / std::max(map.Width, map.Height);
-        float mx = r.Width() - 172.f, my = 24;
-        r.Panel(mx - 12, my - 8, 158, 176);
-        r.AppendMesh(minimapBackground, {mx, my});
+        origin.x += (MinimapSize - map.Width * scale) * .5f;
+        origin.y += (MinimapSize - map.Height * scale) * .5f;
+        r.AppendMesh(minimapOverview, origin);
+        Profile::Set(Profile::Metric::MinimapCacheVertices, double(minimapOverview.size()));
+    }
+    else
+    {
+        left = playerX - LocalMinimapSpan / 2;
+        top = playerY - LocalMinimapSpan / 2;
+        if (!minimapLocalReady || left != minimapLocalX || top != minimapLocalY)
+        {
+            BuildMinimapTerrain(map, minimapLocal, left, top, LocalMinimapSpan, LocalMinimapSpan, 1,
+                                scale);
+            minimapLocalX = left;
+            minimapLocalY = top;
+            minimapLocalReady = true;
+        }
+        r.AppendMesh(minimapLocal, origin);
+        Profile::Set(Profile::Metric::MinimapCacheVertices, double(minimapLocal.size()));
+    }
+
+    const auto project = [&](float x, float y)
+    {
+        return Point{origin.x + (x - left) * scale, origin.y + (y - top) * scale};
+    };
+    const auto dot = [&](float x, float y, float radius, Color color)
+    {
+        const Point p = project(x, y);
+        if (p.x - radius >= mapX && p.x + radius <= mapX + MinimapSize &&
+            p.y - radius >= mapY && p.y + radius <= mapY + MinimapSize)
+        {
+            r.Rect(p.x - radius, p.y - radius, radius * 2, radius * 2, color);
+        }
+    };
+    if (minimapOverviewShown)
+    {
+        for (const auto& district : map.districts)
+        {
+            if (district.villageRadius > 0)
+            {
+                dot(district.x + .5f, district.y + .5f, 2.5f, ink);
+            }
+        }
+    }
+    else
+    {
         for (const auto& enemy : enemies)
         {
             if (enemy.IsVisible() && !enemy.dead)
             {
-                r.Rect(mx + enemy.x * cellSize - 1, my + enemy.y * cellSize - 1, 3, 3,
-                       Color(.8f, .16f, .16f));
+                dot(enemy.x, enemy.y, 1.5f, Color(.97f, .26f, .23f));
             }
         }
         for (const auto& npc : society.Npcs())
         {
             if (npc.Alive())
             {
-                const Color color = society.Factions()[npc.faction].color;
-                r.Rect(mx + npc.x * cellSize - 1.5f, my + npc.y * cellSize - 1.5f, 3, 3, color);
+                dot(npc.x, npc.y, 1.5f, society.Factions()[npc.faction].color);
             }
         }
-        if (player.IsVisible())
+        if (const Prop* shrine = FindShrine())
         {
-            r.Rect(mx + player.x * cellSize - 2, my + player.y * cellSize - 2, 4, 4, gold);
+            dot(shrine->x, shrine->y, 3.f, Color(.33f, .93f, .87f));
         }
-        const Prop* shrine = FindShrine();
-        if (shrine)
-        {
-            r.Rect(mx + shrine->x * cellSize - 2, my + shrine->y * cellSize - 2, 4, 4,
-                   Color(.3f, .85f, .8f));
-        }
-        r.Text(mx, my + 145, "노랑: 나  빨강: 적", muted, 14);
-        r.Text(mx, my + 161, "청록: 휴식 제단", muted, 13);
     }
+    if (player.IsVisible())
+    {
+        const Point p = project(player.x, player.y);
+        const auto diamond = [&](float radius, Color color)
+        {
+            r.Quad({p.x, p.y - radius}, {p.x + radius, p.y}, {p.x, p.y + radius},
+                   {p.x - radius, p.y}, color);
+        };
+        diamond(8, dark);
+        diamond(6, gold);
+    }
+    r.Text(mapX, mapY + MinimapSize + 20, "내 위치  " + PositionLabel(playerX, playerY), gold, 15);
 }
 
 void LevelOne::DrawMenus(Renderer& r)
@@ -1202,7 +1294,7 @@ void LevelOne::BuildScene()
     player.SetRenderBounds({-160, -180, 160, 100});
     hud.SetRenderPasses(ActorPassBit(ActorPass::UI));
     minimap.SetRenderPasses(ActorPassBit(ActorPass::UI));
-    minimap.SetRenderBounds({0, 0, 158, 176});
+    minimap.SetRenderBounds({0, 0, MinimapWidth, MinimapHeight});
     menus.SetRenderPasses(ActorPassBit(ActorPass::UI));
     scene.Attach(terrain, ground);
     // Player inputs precede one Actor-owned movement/combat update per inhabitant.
