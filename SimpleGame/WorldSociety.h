@@ -114,7 +114,14 @@ class WorldSociety
     struct Contamination
     {
         float density = 0, scar = 0, fire = 0;
+
+        bool ShowsSpores() const
+        {
+            return density >= .015f && scar <= 0;
+        }
     };
+
+    const Contamination* ContaminationAt(float x, float y) const;
 
     bool HasConflict() const
     {
@@ -510,6 +517,12 @@ class WorldSociety
     static const char* QuestStatus(QuestState state);
 
   private:
+    static constexpr int MaxNpcCount = 160;
+    struct CellBounds
+    {
+        int left, top, right, bottom;
+    };
+    CellBounds ContaminationBounds(Point center, float radius) const;
     struct ConflictAttack
     {
         float range = 2, radius = 1, windup = 1, cooldown = 2, damage = 1;

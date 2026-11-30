@@ -261,8 +261,10 @@ bool WorldSociety::ReadRow(const std::string& command, ContentData::Row& row)
         c.until = row.Unsigned();
         c.stage = row.Integer(0, 4);
         c.stageSince = row.Unsigned();
-        c.attackRally = {row.Number(0, 1024), row.Number(0, 1024)};
-        c.defendRally = {row.Number(0, 1024), row.Number(0, 1024)};
+        c.attackRally = {row.Number(0, static_cast<float>(worldWidth)),
+                         row.Number(0, static_cast<float>(worldHeight))};
+        c.defendRally = {row.Number(0, static_cast<float>(worldWidth)),
+                         row.Number(0, static_cast<float>(worldHeight))};
         campaigns.push_back(c);
     }
     else if (command == "soc_diplomacy")
@@ -281,7 +283,7 @@ bool WorldSociety::ReadRow(const std::string& command, ContentData::Row& row)
         restoredRegions[r] = true;
         auto& region = regions[r];
         region.owner = readFaction(true);
-        region.population = row.Integer(0, 128);
+        region.population = row.Integer(0, MaxNpcCount);
         region.security = row.Number(0, 1);
         region.blood = row.Number(0, 1);
         region.hive = row.Number(0, 1);

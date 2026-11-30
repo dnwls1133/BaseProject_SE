@@ -49,12 +49,15 @@ else()
     target_compile_options(HolyBloodPrototype PRIVATE -Wall -Wextra -Wno-unused-parameter)
 endif()
 
-add_custom_command(TARGET HolyBloodPrototype POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_CURRENT_SOURCE_DIR}/SimpleGame/Data"
-            "$<TARGET_FILE_DIR:HolyBloodPrototype>/Data"
+add_custom_target(CopyGameContent
+    COMMAND ${CMAKE_COMMAND}
+            "-DSOURCE_DATA=${CMAKE_CURRENT_SOURCE_DIR}/SimpleGame/Data"
+            "-DOUTPUT_DATA=$<TARGET_FILE_DIR:HolyBloodPrototype>/Data"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyGameContent.cmake"
     COMMENT "Copying game data and bundled fonts beside the executable"
+    VERBATIM
 )
+add_dependencies(HolyBloodPrototype CopyGameContent)
 
 install(TARGETS HolyBloodPrototype RUNTIME DESTINATION .)
-install(DIRECTORY SimpleGame/Data/ DESTINATION Data PATTERN "Cache" EXCLUDE)
+install(DIRECTORY SimpleGame/Data/ DESTINATION Data PATTERN "Cache" EXCLUDE PATTERN "Saves" EXCLUDE)

@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <random>
 
 LevelOne::LevelOne()
@@ -39,10 +40,6 @@ LevelOne::LevelOne()
         {
             DrawUI(r);
         }
-    };
-    navigation.update = [this](float dt)
-    {
-        UpdateNavigation(dt);
     };
     minimap.draw = [this](Renderer& r, ActorPass pass)
     {
@@ -103,6 +100,17 @@ bool LevelOne::Start(const std::string& dataDirectory, const std::string& levelF
             return false;
         }
         started = true;
+        std::error_code pathError;
+        const auto dataPath = std::filesystem::absolute(dataDirectory, pathError);
+        if (levelFile.empty())
+        {
+            const auto catalog = pathError ? std::filesystem::path(dataDirectory) / "world.catalog"
+                                           : dataPath / "world.catalog";
+            std::cout << "[World] Catalog: " << catalog.generic_u8string() << '\n';
+        }
+        const auto loaded = pathError ? std::filesystem::path(content.sourceFile) : dataPath / entry;
+        std::cout << "[World] Loaded: " << loaded.generic_u8string()
+                  << " (" << map.Width << " x " << map.Height << ")\n";
         Notify(content.introduction);
         RestoreWorld(true);
         return true;
@@ -170,9 +178,9 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     lootGroup = numberGroup = minimapGroup = nullptr;
     content = std::move(nextContent);
     map = std::move(nextMap);
-    terrain3D.Build(map, meshCache3D.Surfaces());
     simulation = std::move(nextSimulation);
     society = std::move(nextSociety);
+    terrain3D.Reset(meshCache3D.Surfaces(), society.HasConflict());
     society.ResetWildlifeTargets();
     BuildMinimapBackground();
     stats.rules = content.rules;
@@ -186,7 +194,7 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     drops.clear();
     props.clear();
     numbers.clear();
-    attackTime = attackCooldown = hurtTime = navigationTime = 0;
+    attackTime = attackCooldown = hurtTime = 0;
     phase = movement = 0;
     paused = statPanel = false;
     stats.health = stats.MaximumHealth();
@@ -276,7 +284,6 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
             prop.SetRenderPasses(ActorPassBit(ActorPass::Ground));
         }
     }
-    distances = map.Distances(static_cast<int>(player.x), static_cast<int>(player.y));
     CreateCitizens();
     CloseConversation();
     focusedNpc = -1;
@@ -550,16 +557,6 @@ const LevelOne::Prop* LevelOne::FindShrine() const
     return nearest;
 }
 
-void LevelOne::UpdateNavigation(float dt)
-{
-    navigationTime -= dt;
-    if (navigationTime <= 0)
-    {
-        distances = map.Distances(static_cast<int>(player.x), static_cast<int>(player.y));
-        navigationTime = .2f;
-    }
-}
-
 void LevelOne::Update(float dt)
 {
     if (paused || statPanel || stats.health <= 0)
@@ -656,7 +653,7 @@ void LevelOne::Render(Renderer& r)
 
 void LevelOne::DrawGround(Renderer& r)
 {
-    terrain3D.Draw(r);
+    terrain3D.Draw(r, map);
     const auto& cells = society.ContaminationCells();
     const int width = society.ContaminationWidth();
     const float size = society.ContaminationCellSize();
@@ -676,15 +673,15 @@ void LevelOne::DrawGround(Renderer& r)
         for (int x = x0; x <= x1; ++x)
         {
             const auto& cell = cells[y * width + x];
-            if (cell.density < .015f && cell.scar <= 0)
+            const bool spores = cell.ShowsSpores();
+            if (!spores && cell.fire <= 0)
             {
                 continue;
             }
             const float centerX = (x + .5f) * size;
             const float centerZ = (y + .5f) * size;
-            const float coverage =
-                cell.scar > 0 ? .95f : std::min(1.f, .15f + cell.density * 1.5f);
-            for (int part = 0; part < 4; ++part)
+            const int parts = spores ? 4 : 2;
+            for (int part = 0; part < parts; ++part)
             {
                 const float angle = part * 1.5708f + float((x * 13 + y * 7) % 11) * .13f;
                 const float spread = size * (.12f + .13f * (part % 2));
@@ -694,14 +691,17 @@ void LevelOne::DrawGround(Renderer& r)
                 {
                     continue;
                 }
-                const float radius = size * (.20f + .025f * (part % 3)) * coverage;
-                const float wobble = .88f + .12f * std::sin(time * .9f + part + x * .7f + y);
-                r.Submit3D(1,
-                           Mat4::Translation({px, Terrain3D::Height(px, pz) + .025f, pz}) *
-                               Mat4::Rotation({0, 1, 0}, angle) *
-                               Mat4::Scale({radius * 1.35f * wobble, .018f, radius * .62f}),
-                           cell.scar > 0 ? Color(.09f, .085f, .075f) : Color(.24f, .045f, .105f),
-                           cell.scar > 0 ? Material::Earth : Material::Organic);
+                if (spores)
+                {
+                    const float coverage = std::min(1.f, .15f + cell.density * 1.5f);
+                    const float radius = size * (.20f + .025f * (part % 3)) * coverage;
+                    const float wobble = .88f + .12f * std::sin(time * .9f + part + x * .7f + y);
+                    r.Submit3D(1,
+                               Mat4::Translation({px, Terrain3D::Height(px, pz) + .025f, pz}) *
+                                   Mat4::Rotation({0, 1, 0}, angle) *
+                                   Mat4::Scale({radius * 1.35f * wobble, .018f, radius * .62f}),
+                               Color(.24f, .045f, .105f), Material::Organic);
+                }
                 if (cell.fire > 0 && part < 2)
                 {
                     const float flamePhase = time * 7.f + x * 1.7f + y * 2.3f + part;
@@ -741,6 +741,14 @@ void LevelOne::DrawAtmosphere(Renderer& r)
         const float drift = time * (.18f + (i % 5) * .025f) + i * .7f;
         x += std::sin(drift) * .35f;
         z += std::cos(drift * .83f) * .35f;
+        if (society.HasConflict())
+        {
+            const auto* cell = society.ContaminationAt(x, z);
+            if (!cell || !cell->ShowsSpores())
+            {
+                continue;
+            }
+        }
         const float scale = .035f + (i % 4) * .006f;
         r.Submit3D(1,
                    Mat4::Translation({x, Terrain3D::Height(x, z) + height, z}) *
@@ -909,7 +917,12 @@ void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
     }
     if (prop.type.role == "fungal")
     {
-        r.Light3D({prop.x, Terrain3D::Height(prop.x, prop.y) + 1, prop.y}, Color(.7f, .05f, .16f));
+        const auto* cell = society.ContaminationAt(prop.x, prop.y);
+        if (!society.HasConflict() || (cell && cell->ShowsSpores()))
+        {
+            r.Light3D({prop.x, Terrain3D::Height(prop.x, prop.y) + 1, prop.y},
+                      Color(.7f, .05f, .16f));
+        }
     }
 }
 
@@ -974,31 +987,54 @@ void LevelOne::BuildMinimapBackground()
 {
     Profile::Add(Profile::Metric::MinimapCacheBuild);
     Profile::Add(Profile::Metric::MinimapTiles, double(map.Width) * map.Height);
-    // Terrain changes only when the map is replaced. Merge equal-color horizontal runs.
+    // Downsample large maps for the fixed-size panel, preserving narrow roads.
     minimapBackground.clear();
-    const float cellSize = 122.f / std::max(map.Width, map.Height);
-    for (int y = 0; y < map.Height; ++y)
+    const int longestSide = std::max(map.Width, map.Height);
+    const float cellSize = 122.f / longestSide;
+    const int stride = longestSide > 512 ? (longestSide + 255) / 256 : 1;
+    const int columns = (map.Width + stride - 1) / stride;
+    std::vector<int> row(columns);
+    for (int y = 0; y < map.Height; y += stride)
     {
-        int x = 0;
-        while (x < map.Width)
+        const int endY = std::min(y + stride, map.Height);
+        for (int col = 0; col < columns; ++col)
         {
-            const int tile = map.Tile(x, y);
+            const int x = col * stride, endX = std::min(x + stride, map.Width);
+            int tile = map.Tile((x + endX - 1) / 2, (y + endY - 1) / 2);
+            for (int sy = y; tile != 4 && sy < endY; ++sy)
+            {
+                for (int sx = x; sx < endX; ++sx)
+                {
+                    if (map.Tile(sx, sy) == 4)
+                    {
+                        tile = 4;
+                        break;
+                    }
+                }
+            }
+            row[col] = tile;
+        }
+        int col = 0;
+        while (col < columns)
+        {
+            const int tile = row[col];
             if (tile == 0)
             {
-                ++x;
+                ++col;
                 continue;
             }
-            const int begin = x++;
-            while (x < map.Width && map.Tile(x, y) == tile)
+            const int begin = col++;
+            while (col < columns && row[col] == tile)
             {
-                ++x;
+                ++col;
             }
             const Color color = tile == 2   ? Color(.19f, .35f, .36f)
                                 : tile == 4 ? Color(.49f, .40f, .25f)
                                 : tile == 1 ? Color(.40f, .41f, .34f)
                                             : Color(.23f, .29f, .22f);
-            const float left = begin * cellSize, right = x * cellSize;
-            const float top = y * cellSize, bottom = (y + 1) * cellSize;
+            const float left = begin * stride * cellSize;
+            const float right = std::min(col * stride, map.Width) * cellSize;
+            const float top = y * cellSize, bottom = endY * cellSize;
             for (Point point : {Point{left, top}, Point{right, top}, Point{right, bottom},
                                 Point{left, top}, Point{right, bottom}, Point{left, bottom}})
             {
@@ -1164,8 +1200,6 @@ void LevelOne::BuildScene()
     terrain.SetRenderPasses(ActorPassBit(ActorPass::Ground));
     player.SetRenderPasses(ActorPassBit(ActorPass::Shadow) | ActorPassBit(ActorPass::World));
     player.SetRenderBounds({-160, -180, 160, 100});
-    navigation.SetRenderPasses(0);
-    navigation.SetTickEnabled(false);
     hud.SetRenderPasses(ActorPassBit(ActorPass::UI));
     minimap.SetRenderPasses(ActorPassBit(ActorPass::UI));
     minimap.SetRenderBounds({0, 0, 158, 176});
@@ -1173,7 +1207,6 @@ void LevelOne::BuildScene()
     scene.Attach(terrain, ground);
     // Player inputs precede one Actor-owned movement/combat update per inhabitant.
     scene.Attach(player, characters);
-    scene.Attach(navigation, characters);
     for (auto& place : activityPlaces)
     {
         scene.Attach(place, statics);

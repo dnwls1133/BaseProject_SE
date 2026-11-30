@@ -257,8 +257,8 @@
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ItemGroup>
-    <GameContent Include="Data\**\*" Exclude="Data\Cache\**\*" />
-    <None Include="Data\**\*" Exclude="Data\village.level;Data\dialogue.ko.txt;Data\Cache\**\*" />
+    <GameContent Include="Data\**\*" Exclude="Data\Cache\**\*;Data\Saves\**\*;Data\world.catalog" />
+    <None Include="Data\**\*" Exclude="Data\village.level;Data\dialogue.ko.txt;Data\Cache\**\*;Data\Saves\**\*" />
   </ItemGroup>
   <Target Name="BuildBundledGLFW" BeforeTargets="Link">
     <PropertyGroup>
@@ -275,6 +275,8 @@
     <Copy SourceFiles="@(GameContent)"
           DestinationFiles="@(GameContent->'$(TargetDir)Data\%(RecursiveDir)%(Filename)%(Extension)')"
           SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(ProjectDir)Data\world.catalog"
+          DestinationFiles="$(TargetDir)Data\world.catalog" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

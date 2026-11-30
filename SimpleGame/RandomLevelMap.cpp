@@ -81,9 +81,10 @@ std::vector<int> RandomLevelMap::Distances(int x, int y) const
     pending.push({x, y});
     distance[y * Width + x] = 0;
     constexpr int directions[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    int visited = 0;
     while (!pending.empty())
     {
-        Profile::Add(Profile::Metric::NavigationVisited);
+        ++visited;
         Cell cell = pending.front();
         pending.pop();
         for (const auto& direction : directions)
@@ -96,6 +97,7 @@ std::vector<int> RandomLevelMap::Distances(int x, int y) const
             }
         }
     }
+    Profile::Add(Profile::Metric::NavigationVisited, visited);
     return distance;
 }
 
@@ -275,13 +277,19 @@ void RandomLevelMap::Generate(std::uint32_t value, const LevelData& definition)
         if (definition.Prop(prop.id).role == "shrine")
         {
             bool accessible = false;
-            for (const auto& cell : reachable)
+            const int centerX = static_cast<int>(prop.x), centerY = static_cast<int>(prop.y);
+            for (int y = std::max(1, centerY - 2);
+                 !accessible && y <= std::min(Height - 2, centerY + 2); ++y)
             {
-                if (std::hypot(cell.x + .5f - prop.x, cell.y + .5f - prop.y) <= 2 &&
-                    Visible(cell.x + .5f, cell.y + .5f, prop.x, prop.y))
+                for (int x = std::max(1, centerX - 2); x <= std::min(Width - 2, centerX + 2); ++x)
                 {
-                    accessible = true;
-                    break;
+                    if (distance[y * Width + x] >= 0 &&
+                        std::hypot(x + .5f - prop.x, y + .5f - prop.y) <= 2 &&
+                        Visible(x + .5f, y + .5f, prop.x, prop.y))
+                    {
+                        accessible = true;
+                        break;
+                    }
                 }
             }
             ContentData::Require(accessible, "world shrine is inaccessible");

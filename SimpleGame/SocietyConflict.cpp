@@ -6,7 +6,30 @@
 #include "ContentData.h"
 #include "Profiler.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
+
+const WorldSociety::Contamination* WorldSociety::ContaminationAt(float x, float y) const
+{
+    if (!conflictEnabled || x < 0 || y < 0 || x >= worldWidth || y >= worldHeight)
+    {
+        return nullptr;
+    }
+    return &contamination[int(y / conflictCell) * contaminationWidth + int(x / conflictCell)];
+}
+
+WorldSociety::CellBounds WorldSociety::ContaminationBounds(Point center, float radius) const
+{
+    if (contaminationWidth == 0)
+    {
+        return {0, 0, -1, -1};
+    }
+    const int height = static_cast<int>(contamination.size()) / contaminationWidth;
+    return {std::max(0, int(std::floor((center.x - radius) / conflictCell))),
+            std::max(0, int(std::floor((center.y - radius) / conflictCell))),
+            std::min(contaminationWidth - 1, int((center.x + radius) / conflictCell)),
+            std::min(height - 1, int((center.y + radius) / conflictCell))};
+}
 
 bool WorldSociety::IsHive(int index) const
 {
@@ -140,21 +163,22 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
 void WorldSociety::BurnContamination(Point center, float radius, int actor)
 {
     int changed = 0;
-    for (int i = 0; i < int(contamination.size()); ++i)
+    const float reach = radius + conflictCell * .5f;
+    const auto bounds = ContaminationBounds(center, reach);
+    for (int y = bounds.top; y <= bounds.bottom; ++y)
     {
-        const float x = (i % contaminationWidth + .5f) * conflictCell;
-        const float y = (i / contaminationWidth + .5f) * conflictCell;
-        if (std::hypot(x - center.x, y - center.y) > radius + conflictCell * .5f)
+        for (int x = bounds.left; x <= bounds.right; ++x)
         {
-            continue;
-        }
-        auto& cell = contamination[i];
-        if (cell.density > .01f)
-        {
-            ++changed;
-            cell.density = 0;
-            cell.scar = scarSeconds;
-            cell.fire = 3;
+            auto& cell = contamination[y * contaminationWidth + x];
+            const float dx = (x + .5f) * conflictCell - center.x;
+            const float dy = (y + .5f) * conflictCell - center.y;
+            if (cell.density > .01f && dx * dx + dy * dy <= reach * reach)
+            {
+                ++changed;
+                cell.density = 0;
+                cell.scar = scarSeconds;
+                cell.fire = 3;
+            }
         }
     }
     if (changed)
@@ -184,24 +208,21 @@ void WorldSociety::PrepareConflictTopology(const RandomLevelMap& map)
         const float x = (i % contaminationWidth + .5f) * conflictCell;
         const float y = (i / contaminationWidth + .5f) * conflictCell;
         contaminationStand[i] = map.CanStand(x, y);
-        int direction = 0;
-        for (int offset : {-1, 1, -contaminationWidth, contaminationWidth})
+    }
+    for (std::size_t r = 0; r < regions.size(); ++r)
+    {
+        const auto& region = regions[r];
+        const auto bounds = ContaminationBounds({region.x, region.y}, 15);
+        for (int y = bounds.top; y <= bounds.bottom; ++y)
         {
-            const int j = i + offset;
-            if (contaminationStand[i] && j >= 0 && j < int(contamination.size()) &&
-                std::abs(j % contaminationWidth - i % contaminationWidth) <= 1 &&
-                map.CanTravel(x, y, (j % contaminationWidth + .5f) * conflictCell,
-                              (j / contaminationWidth + .5f) * conflictCell))
+            for (int x = bounds.left; x <= bounds.right; ++x)
             {
-                contaminationEdges[i] |= static_cast<unsigned char>(1u << direction);
-            }
-            ++direction;
-        }
-        for (std::size_t r = 0; r < regions.size(); ++r)
-        {
-            if (std::hypot(x - regions[r].x, y - regions[r].y) < 15)
-            {
-                contaminationRegions[r].push_back(i);
+                const float dx = (x + .5f) * conflictCell - region.x;
+                const float dy = (y + .5f) * conflictCell - region.y;
+                if (dx * dx + dy * dy < 15 * 15)
+                {
+                    contaminationRegions[r].push_back(y * contaminationWidth + x);
+                }
             }
         }
     }
@@ -228,6 +249,7 @@ void WorldSociety::TickContamination(float dt, WorldSimulation& world, const Ran
     auto& next = contaminationNext;
     next = contamination;
     int dirty = 0, burning = 0;
+    const std::array<int, 4> offsets{-1, 1, -contaminationWidth, contaminationWidth};
     for (int i = 0; i < int(contamination.size()); ++i)
     {
         auto& cell = next[i];
@@ -241,15 +263,34 @@ void WorldSociety::TickContamination(float dt, WorldSimulation& world, const Ran
         if (cell.scar <= 0)
         {
             float sourceDensity = contamination[i].density;
-            int direction = 0;
-            for (int offset : {-1, 1, -contaminationWidth, contaminationWidth})
+            for (int direction = 0; direction < static_cast<int>(offsets.size()); ++direction)
             {
-                const int j = i + offset;
-                if (contaminationEdges[i] & (1u << direction))
+                const int j = i + offsets[direction];
+                if (j < 0 || j >= int(contamination.size()) ||
+                    contamination[j].density - .45f <= sourceDensity ||
+                    std::abs(j % contaminationWidth - i % contaminationWidth) > 1)
                 {
-                    sourceDensity = std::max(sourceDensity, contamination[j].density - .45f);
+                    continue;
                 }
-                ++direction;
+                // Cache line of travel when a neighboring cell can actually spread here.
+                const auto passable = static_cast<unsigned char>(1u << direction);
+                const auto checked = static_cast<unsigned char>(1u << (direction + 4));
+                auto& edges = contaminationEdges[i];
+                if (!(edges & checked))
+                {
+                    edges |= checked;
+                    if (map.CanTravel((i % contaminationWidth + .5f) * conflictCell,
+                                      (i / contaminationWidth + .5f) * conflictCell,
+                                      (j % contaminationWidth + .5f) * conflictCell,
+                                      (j / contaminationWidth + .5f) * conflictCell))
+                    {
+                        edges |= passable;
+                    }
+                }
+                if (edges & passable)
+                {
+                    sourceDensity = contamination[j].density - .45f;
+                }
             }
             cell.density = std::min(1.f, cell.density + sourceDensity * spreadRate);
         }

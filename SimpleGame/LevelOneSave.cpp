@@ -13,6 +13,8 @@
 
 namespace
 {
+constexpr std::size_t WorldSaveByteLimit = 8 * 1024 * 1024;
+
 std::uint32_t SaveHash(const std::string& text)
 {
     std::uint32_t hash = 2166136261u;
@@ -81,7 +83,7 @@ bool LevelOne::SaveWorld(bool manual)
         }
         std::string bytes = out.str();
         bytes += "save_checksum " + std::to_string(SaveHash(bytes)) + "\n";
-        ContentData::Require(bytes.size() <= 1024 * 1024, "save exceeds 1 MiB budget");
+        ContentData::Require(bytes.size() <= WorldSaveByteLimit, "save exceeds 8 MiB budget");
         const std::filesystem::path path(SavePath()), temporary(path.string() + ".tmp");
         std::filesystem::create_directories(path.parent_path());
         {
@@ -140,7 +142,7 @@ bool LevelOne::RestoreWorld(bool automatic)
             }
             return false;
         }
-        const std::string bytes = ContentData::Read(path);
+        const std::string bytes = ContentData::Read(path, WorldSaveByteLimit);
         const auto footer = bytes.rfind("save_checksum ");
         ContentData::Require(footer != std::string::npos && footer > 0 && bytes[footer - 1] == '\n',
                              "missing save checksum");
@@ -369,8 +371,6 @@ bool LevelOne::RestoreWorld(bool automatic)
         CreateCitizens();
         BuildScene();
         ClearInput();
-        distances = map.Distances(static_cast<int>(player.x), static_cast<int>(player.y));
-        navigationTime = 0;
         autosaveTime = 0;
         autosaveAllowed = true;
         Profile::Event("world_restored", "path=" + path + " map_seed=" + std::to_string(seed));

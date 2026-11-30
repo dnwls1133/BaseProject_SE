@@ -2,6 +2,7 @@
 #include "Terrain3D.h"
 #include "RandomLevelMap.h"
 #include <algorithm>
+#include <cmath>
 
 float Terrain3D::Height(float x, float z)
 {
@@ -9,81 +10,127 @@ float Terrain3D::Height(float x, float z)
     return std::sin(x * .085f) * .30f + std::cos(z * .071f) * .24f;
 }
 
-void Terrain3D::Build(const RandomLevelMap& map, const std::shared_ptr<SurfaceSet3D>& surfaces)
+void Terrain3D::Reset(const std::shared_ptr<SurfaceSet3D>& nextSurfaces, bool dynamicContamination)
 {
-    PROFILE_SCOPE(CacheBuild);
     chunks.clear();
-    for (int cz = 0; cz < map.Height; cz += 16)
+    surfaces = nextSurfaces;
+    if (surfaces)
     {
-        for (int cx = 0; cx < map.Width; cx += 16)
-        {
-            auto mesh = std::make_shared<Geometry3D>();
-            mesh->surfaces = surfaces;
-            mesh->minimum = {float(cx), -.65f, float(cz)};
-            mesh->maximum = {float(cx + 16), .65f, float(cz + 16)};
-            for (int z = cz; z < std::min(cz + 16, map.Height); ++z)
-            {
-                for (int x = cx; x < std::min(cx + 16, map.Width); ++x)
-                {
-                    int tile = map.Tile(x, z);
-                    const auto& region = map.DistrictAt(x, z);
-                    Color c = tile == 2 ? region.water : region.floor;
-                    if (tile == 0)
-                    {
-                        c = Color(.13f, .16f, .14f);
-                    }
-                    if (tile == 4)
-                    {
-                        c = Color(c.r * .8f, c.g * .7f, c.b * .6f);
-                    }
-                    const unsigned hash =
-                        (unsigned(x) * 73856093u) ^ (unsigned(z) * 19349663u) ^ map.seed;
-                    float variation = .87f + float(hash % 19) * .01f;
-                    float kind = tile == 2 ? 7.f : tile == 1 ? 5.f : 2.f;
-                    auto p = [](float x, float z)
-                    {
-                        return Vec3{x, Height(x, z), z};
-                    };
-                    Vec3 a = p(float(x), float(z)), b = p(x + 1.f, float(z)),
-                         d = p(float(x), z + 1.f), e = p(x + 1.f, z + 1.f);
-                    auto tri = [&](Vec3 p0, Vec3 p1, Vec3 p2)
-                    {
-                        Vec3 n = Normalize(Cross(p1 - p0, p2 - p0));
-                        for (Vec3 pos : {p0, p1, p2})
-                        {
-                            Vertex3D vertex{
-                                pos, n, c.r * variation, c.g * variation, c.b * variation, kind};
-                            if (surfaces && tile != 2)
-                            {
-                                const std::string surface = tile == 1           ? "SootStone"
-                                                            : region.style == 5 ? "ContaminatedSoil"
-                                                                                : "GraveSoil";
-                                vertex.uvLayer = {pos.x * .5f, pos.z * .5f,
-                                                  float(surfaces->Find(surface))};
-                                // PNG supplies the authored albedo, retain only restrained
-                                // variation.
-                                vertex.r = vertex.g = vertex.b = variation;
-                            }
-                            mesh->vertices.push_back(vertex);
-                        }
-                    };
-                    tri(a, d, b);
-                    tri(b, d, e);
-                }
-            }
-            chunks.push_back(std::move(mesh));
-        }
+        stoneLayer = surfaces->Find("SootStone");
+        soilLayer = surfaces->Find("GraveSoil");
+        contaminationLayer = dynamicContamination ? soilLayer : surfaces->Find("ContaminatedSoil");
     }
 }
 
-void Terrain3D::Draw(Renderer& r) const
+std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int cx, int cz) const
+{
+    PROFILE_SCOPE(CacheBuild);
+    auto mesh = std::make_shared<Geometry3D>();
+    mesh->surfaces = surfaces;
+    const int endX = std::min(cx + ChunkSize, map.Width);
+    const int endZ = std::min(cz + ChunkSize, map.Height);
+    mesh->minimum = {float(cx), -.65f, float(cz)};
+    mesh->maximum = {float(endX), .65f, float(endZ)};
+    mesh->vertices.reserve(6 * (endX - cx) * (endZ - cz));
+
+    for (int z = cz; z < endZ; ++z)
+    {
+        for (int x = cx; x < endX; ++x)
+        {
+            const int tile = map.Tile(x, z);
+            const auto& region = map.DistrictAt(x, z);
+            Color c = tile == 2 ? region.water : region.floor;
+            if (tile == 0)
+            {
+                c = Color(.13f, .16f, .14f);
+            }
+            if (tile == 4)
+            {
+                c = Color(c.r * .8f, c.g * .7f, c.b * .6f);
+            }
+            const unsigned hash =
+                (unsigned(x) * 73856093u) ^ (unsigned(z) * 19349663u) ^ map.seed;
+            const float variation = .87f + float(hash % 19) * .01f;
+            const float kind = tile == 2 ? 7.f : tile == 1 ? 5.f : 2.f;
+            const int layer = tile == 1 ? stoneLayer :
+                              region.style == 5 ? contaminationLayer : soilLayer;
+            const auto p = [](float x, float z)
+            {
+                return Vec3{x, Height(x, z), z};
+            };
+            const Vec3 a = p(float(x), float(z)), b = p(x + 1.f, float(z)),
+                       d = p(float(x), z + 1.f), e = p(x + 1.f, z + 1.f);
+            const auto tri = [&](Vec3 p0, Vec3 p1, Vec3 p2)
+            {
+                const Vec3 normal = Normalize(Cross(p1 - p0, p2 - p0));
+                for (Vec3 pos : {p0, p1, p2})
+                {
+                    Vertex3D vertex{pos, normal, c.r * variation, c.g * variation,
+                                    c.b * variation, kind};
+                    if (surfaces && tile != 2)
+                    {
+                        vertex.uvLayer = {pos.x * .5f, pos.z * .5f, float(layer)};
+                        vertex.r = vertex.g = vertex.b = variation;
+                    }
+                    mesh->vertices.push_back(vertex);
+                }
+            };
+            tri(a, d, b);
+            tri(b, d, e);
+        }
+    }
+    return mesh;
+}
+
+void Terrain3D::Draw(Renderer& r, const RandomLevelMap& map)
 {
     PROFILE_SCOPE(Ground);
-    for (const auto& chunk : chunks)
+    static constexpr float Margin = 240;
+    const auto& camera = r.Camera();
+    // The fixed quarter-view camera projects a rectangle on the ground. Use a
+    // conservative square first, then the same projected bounds as other meshes.
+    const float reach =
+        (float(camera.width + camera.height) * .5f + 2 * Margin) / camera.pixelsPerUnit * 2 + 4;
+    const auto index = [](float position, int dimension)
     {
-        if (r.Camera().Visible(chunk->minimum, chunk->maximum, 240))
+        return std::clamp(int(std::floor(position / ChunkSize)), 0, (dimension - 1) / ChunkSize);
+    };
+    const int left = index(camera.target.x - reach, map.Width);
+    const int right = index(camera.target.x + reach, map.Width);
+    const int top = index(camera.target.z - reach, map.Height);
+    const int bottom = index(camera.target.z + reach, map.Height);
+    for (int z = top; z <= bottom; ++z)
+    {
+        for (int x = left; x <= right; ++x)
         {
-            r.Submit3D(chunk);
+            const int cx = x * ChunkSize, cz = z * ChunkSize;
+            const Vec3 minimum{float(cx), -.65f, float(cz)};
+            const Vec3 maximum{float(std::min(cx + ChunkSize, map.Width)), .65f,
+                               float(std::min(cz + ChunkSize, map.Height))};
+            if (!camera.Visible(minimum, maximum, Margin))
+            {
+                continue;
+            }
+            const int key = z * map.Width + x;
+            auto found = chunks.find(key);
+            if (found == chunks.end())
+            {
+                found = chunks.emplace(key, BuildChunk(map, cx, cz)).first;
+            }
+            r.Submit3D(found->second);
+        }
+    }
+
+    for (auto it = chunks.begin(); it != chunks.end();)
+    {
+        const int x = it->first % map.Width, z = it->first / map.Width;
+        if (x < left - 2 || x > right + 2 || z < top - 2 || z > bottom + 2)
+        {
+            it = chunks.erase(it);
+        }
+        else
+        {
+            ++it;
         }
     }
 }

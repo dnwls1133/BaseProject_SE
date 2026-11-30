@@ -61,6 +61,8 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                 once(command);
                 loaded.width = row.Integer(24, MaxAxisTiles);
                 loaded.height = row.Integer(24, MaxAxisTiles);
+                Require(loaded.width * loaded.height <= MaxWorldTiles,
+                        "world exceeds the total tile limit");
             }
             else if (command == "start")
             {

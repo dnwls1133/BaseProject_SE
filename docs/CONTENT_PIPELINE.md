@@ -7,7 +7,7 @@
 | 변경할 내용 | 파일 |
 |---|---|
 | 실행할 레벨 선택 | SimpleGame/Data/world.catalog |
-| 맵 크기·시작점·지형·길·구역·색·배치·적 구성·목표 | SimpleGame/Data/Levels/level1.world |
+| 맵 크기·시작점·지형·길·구역·색·배치·적 구성·목표 | SimpleGame/Data/Levels/level1_east_wide.world |
 | 적 이름·모델·체력·공격·방어·경험치·이동/공격 속도 | SimpleGame/Data/enemies.actors |
 | 소품 모델·역할·바닥 패스·충돌·가림 처리 | SimpleGame/Data/props.actors |
 | 성장·공격·회복·교환 규칙 | SimpleGame/Data/rpg.rules |
@@ -17,10 +17,15 @@
 
 파일은 JSON이 아니라 줄 단위의 버전 있는 외부 텍스트 형식이다. 별도 라이브러리 없이 공통 로더로 읽으며, 한 레코드씩 작게 수정할 수 있도록 했다. 확장자가 다르더라도 아래 문법은 같다. 입력·충돌·전투 알고리즘·Scene Graph·애니메이션 계산·GLSL·공통 UI 구성은 실행 코드에 남는다. 튜토리얼 VillageArt의 별도 도형 표현을 이번에 외부화한 것은 아니다.
 
-2026-11-25 기본 진입 월드는 `Levels/level1_east.world`다. 동부 확장판은 384×256 타일에
-7개 거점과 4개 세력을 배치하며, `Data/Simulation/level1_east.*`에 사회, 생활, 경제,
-오염과 전장, 지역 초기 상태를 정의한다. 기존 `Levels/level1.world`는 카탈로그의
-`entry`를 바꿔 선택할 수 있다. 맵 좌표 상한과 확인 항목은
+기본 진입 월드는 `Levels/level1_east_wide.world`다. 북부 수문촌에서 시작하며,
+1280×768 타일은 384×256 동부 확장판 면적의 10배다. 4개 세력, 11개 거점,
+초기 주민 140명과 야생 몬스터 100마리를 정의한다. 새 거점의 생산과 양방향 교역로,
+생활 시설과 오염 초기 배치는 `Data/Simulation/level1_east_wide.*`에서 조정한다.
+로더 상한은 축당 1280타일과 전체 983,040타일이다. 진입 후 콘솔의 `[World] Loaded`
+행에서 실제 월드 경로와 크기를 확인할 수 있다.
+
+`Levels/level1_east.world`와 `Levels/level1.world`는 `world.catalog`의 `entry`를
+바꿔 선택할 수 있다. 월드마다 세이브 파일이 따로 생성된다. 이전 확장의 맥락은
 [동부 확장 계획](superpowers/plans/2026-11-25-level-one-eastern-expansion.md)을 참고한다.
 
 ## 공통 문법
@@ -106,7 +111,9 @@ segment 재질 관절 R G B A 시작X 시작Y 끝X 끝Y 반폭
 
 ## 적용·확인 범위
 
-Visual Studio의 `CopyGameContent`가 원본 `SimpleGame/Data`의 하위 폴더를 빌드 출력 `Data`로 복사한다. `Cache`는 복사에서 제외한다. 실행 파일이 읽는 Data와 편집한 원본 Data를 구분한다.
+Visual Studio와 CMake의 `CopyGameContent`가 원본 `SimpleGame/Data`를 빌드 출력
+`Data`로 복사한다. `world.catalog`는 별도로 동기화하며 복사 대상에서 `Cache`와
+`Saves`를 제외한다. 실행 파일이 읽는 Data와 편집한 원본 Data를 구분한다.
 
 - 월드·적·소품·성장 파일: 실행이 사용하는 Data에 반영한 뒤 제단에서 R로 다시 읽는다. 오류가 있으면 기존 월드가 유지된다.
 - 모델·models.catalog·world.catalog: Data에 반영한 뒤 프로그램을 재시작한다. 모델 변경 시 캐시 내용 해시를 자동 비교한다.

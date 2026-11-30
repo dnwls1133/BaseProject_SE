@@ -261,10 +261,9 @@ class LevelOne
     std::vector<Renderer::MeshVertex> minimapBackground;
     void BuildMinimapBackground();
     std::list<FloatingText> numbers;
-    std::vector<int> distances;
     bool keys[256] = {};
     bool started = false, paused = false, statPanel = false, completed = false;
-    CallbackActor player, terrain, hud, navigation, minimap, menus, atmosphere;
+    CallbackActor player, terrain, hud, minimap, menus, atmosphere;
     Scene scene;
     Scene::Node* lootGroup = nullptr;
     Scene::Node* numberGroup = nullptr;
@@ -274,7 +273,7 @@ class LevelOne
     void SpawnNumber(float x, float y, float remaining, const std::string& text, bool reward);
     float cx = 0, cy = 0, time = 0, phase = 0, movement = 0;
     float aimX = .7071f, aimY = .7071f, facing = 1;
-    float attackTime = 0, attackCooldown = 0, hurtTime = 0, navigationTime = 0;
+    float attackTime = 0, attackCooldown = 0, hurtTime = 0;
     float attackAimX = 0, attackAimY = 0;
     bool attackResolved = false;
     int kills = 0, pickups = 0, expedition = 0;
@@ -296,7 +295,6 @@ class LevelOne
 
     void Interact();
     const Prop* FindShrine() const;
-    void UpdateNavigation(float dt);
     void Notify(const std::string& text);
     void DrawUI(Renderer& renderer);
     void DrawMinimap(Renderer& renderer);

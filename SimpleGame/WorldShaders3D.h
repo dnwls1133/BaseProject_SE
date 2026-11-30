@@ -240,8 +240,8 @@ void main()
         filtered += texture(shadowMap, vec3(sc.xy + stepSize, depth));
         visibility = .22 + .78 * filtered * .25;
     }
-    vec3 lighting = vec3(.35, .38, .39) +
-                    vec3(.79, .74, .62) * max(dot(n, lightDirection), 0.0) * visibility;
+    vec3 lighting = vec3(.46, .48, .49) +
+                    vec3(.89, .83, .72) * max(dot(n, lightDirection), 0.0) * visibility;
     if (color.a < .99)
     {
         lighting += vec3(.10, .12, .12);
@@ -296,7 +296,7 @@ void main()
         result += vec3(.95, .09, .22) * sporeGlow * (1.1 + .25 * sin(time * 2.0));
     }
     float fog = smoothstep(28.0, 82.0, length(worldPosition.xz - focus.xz)) * .48;
-    outputColor = vec4(mix(result, vec3(.075, .09, .092), fog), 1.0);
+    outputColor = vec4(mix(result, vec3(.10, .115, .12), fog), 1.0);
 }
 )GLSL";
 } // namespace WorldShaders3D

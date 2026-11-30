@@ -1,0 +1,404 @@
+version 1
+title "성혈의 변경 · 동부 대확장판"
+introduction "동부 대확장판 · 북부 수문촌 · F 주민 대화 · J 세계 기록 · K 저장 · L 불러오기. 주민들은 당신 없이도 행동합니다."
+size 1280 768
+start 285 62
+enemies enemies.actors
+props props.actors
+rules rpg.rules
+simulation Simulation/level1_east_wide.sim
+society Simulation/level1_east_wide.society
+goal 3 1 1
+region refuge 0 "기사단 피난 마을" 54 62 16 14 .30 .34 .28 .10 .23 .22 .36 .45 .43 .13 0
+region pilgrimage 1 "기사단 보급 교역촌" 128 62 16 14 .28 .30 .23 .10 .23 .22 .36 .45 .43 .12 0
+region graves 2 "정화 요새" 202 62 16 14 .29 .28 .22 .16 .21 .19 .39 .40 .34 .15 0
+region marsh 3 "잠식된 습지" 91 92 24 22 .23 .29 .25 .105 .24 .25 .36 .45 .43 .17 0
+region cathedral 4 "정화 수도원" 165 126 16 14 .33 .35 .30 .10 .23 .22 .36 .45 .43 .14 0
+region growth 5 "군체 심장림" 91 126 16 14 .26 .29 .23 .25 .105 .14 .43 .23 .27 .15 0
+region burial 2 "변이자의 묘역" 46 174 24 22 .29 .28 .22 .16 .21 .19 .39 .40 .34 .12 0
+region redfield 5 "핏빛 산란지" 142 192 24 22 .27 .29 .23 .25 .105 .14 .43 .23 .27 .14 0
+region shallows 3 "침수된 군체 둥지" 211 171 24 22 .23 .29 .26 .105 .24 .25 .36 .45 .43 .15 0
+place shrine 59.32 62.46 1 1
+place arch 52.60 51.52 1.2 1
+place pillar 45.88 53.71 1 1
+place wall 66.04 51.52 .9 -1
+place brazier 48.12 58.09 1 1
+place brazier 66.04 66.84 1 1
+place cart 119.88 53.80 1 1
+place wall 135.56 55.99 1 -1
+place statue 135.56 69.11 1.1 1
+place arch 144.52 66.92 1 1
+place corpse 122.12 62.55 1 -1
+place debris 131.08 66.92 .9 1
+place statue 202.28 49.16 1.2 1
+place grave 193.32 55.72 1 1
+place grave 200.04 55.72 .9 -1
+place grave 206.76 55.72 1.1 1
+place grave 195.56 68.85 1 -1
+place grave 202.28 71.04 .9 1
+place grave 209.00 71.04 1 1
+place fence 191.08 51.35 1 1
+place cart 215.72 57.91 1 -1
+place brazier 211.24 51.35 1 1
+place fungal 78.40 84.06 1.2 1
+place roots 82.88 101.56 1.1 -1
+place statue 103.04 81.87 1.1 -1
+place cart 105.28 95.00 1 -1
+place arch 161.22 111.24 1.3 1
+place pillar 154.50 115.61 1.1 1
+place pillar 172.42 115.61 1.1 1
+place pillar 154.50 133.11 1 1
+place pillar 172.42 133.11 1 1
+place statue 174.66 109.05 1.2 -1
+place wall 150.02 119.99 1 -1
+place wall 179.14 117.80 .85 1
+place wall 176.90 137.49 1 -1
+place brazier 158.98 130.92 1 1
+place brazier 172.42 124.36 1 1
+place corpse 165.70 122.17 1 -1
+place debris 167.94 130.92 1.1 1
+place fungal 82.32 117.71 1.3 1
+place fungal 95.76 119.90 1.1 -1
+place roots 100.24 130.84 1.2 1
+place corpse 84.56 133.02 1 -1
+place cart 42.22 167.99 1.1 1
+place cart 53.42 178.92 1 -1
+place statue 39.98 178.92 1.1 1
+place grave 44.46 183.30 .9 1
+place corpse 48.94 170.17 1 1
+place brazier 55.66 167.99 1 1
+place fungal 133.32 183.54 1.2 -1
+place fungal 149.00 198.85 1.1 1
+place corpse 137.80 194.47 1 -1
+place statue 204.56 158.77 1.2 1
+place pillar 218.00 163.15 .9 -1
+place arch 222.48 176.27 1 1
+place dead_tree 43.64 71.21 1 1
+place dead_tree 70.52 47.15 .9 -1
+place dead_tree 115.40 82.24 1.1 -1
+place blighted_tree 71.68 88.44 1 1
+place blighted_tree 102.48 117.71 1.1 -1
+place blighted_tree 73.36 119.90 .95 1
+scatter dead_tree 57 82 18 13 24 4
+scatter dead_tree 182 60 15 11 24 4
+scatter blighted_tree 69 90 13 18 19 4
+scatter blighted_tree 71 120 18 11 24 4
+scatter dead_tree 211 191 18 11 14 4
+scatter blighted_tree 211 191 18 11 10 4
+scatter debris 128 62 27 18 77 2
+scatter corpse 128 62 27 18 24 3
+scatter roots 111 77 52 39 100 3
+scatter grave 202 62 20 15 58 2.5
+scatter debris 165 126 22 20 72 2
+scatter wall 165 126 22 20 29 4
+scatter fungal 91 92 22 20 67 3
+scatter roots 91 92 27 22 48 2.5
+scatter corpse 46 174 18 15 38 2.5
+scatter debris 46 174 22 18 48 2.5
+scatter fungal 91 126 18 20 86 3
+scatter roots 142 192 22 13 72 2.5
+scatter fungal 211 171 20 22 67 3
+place cart 49.24 58.09 1 1
+place fence 60.44 58.09 1 1
+place brazier 49.24 67.93 1 1
+place shrine 60.44 67.93 1 1
+place arch 160.10 122.17 1 1
+place pillar 171.30 122.17 1 1
+place statue 160.10 132.01 1 1
+place brazier 171.30 132.01 1 1
+place fungal 85.68 122.09 1 1
+place roots 96.88 122.09 1 1
+place blighted_tree 85.68 131.93 1 1
+place shrine 96.88 131.93 1 1
+place pillar 205.68 167.52 1 1
+place cart 216.88 167.52 1 1
+place brazier 205.68 177.36 1 1
+place arch 216.88 177.36 1 1
+place wall 196.68 57.91 1 1
+place statue 207.88 57.91 1 1
+place fence 196.68 67.75 1 1
+place brazier 207.88 67.75 1 1
+place union_storehouse 48.75 57.45 1.2 1
+place union_storehouse 59.95 57.45 1.0 1
+place union_storehouse 62.05 65.85 0.9 1
+place cart 50.85 60.25 1 1
+place cart 57.85 65.15 1 1
+place cart 48.05 67.25 1 1
+place cart 60.65 69.35 1 1
+place brazier 51.55 63.05 .9 1
+place brazier 57.15 56.05 .9 1
+scatter dead_tree 54 72 13 5 12 4
+place blood_chapel 159.75 121.45 1.2 1
+place blood_chapel 170.95 121.45 1.0 1
+place blood_chapel 173.05 129.85 0.9 1
+place pillar 161.85 124.25 1 1
+place pillar 168.85 129.15 1 1
+place pillar 159.05 131.25 1 1
+place pillar 171.65 133.35 1 1
+place brazier 162.55 127.05 .9 1
+place brazier 168.15 127.05 .9 1
+scatter dead_tree 165 136 13 5 12 4
+place mycelium_sanctum 85.75 121.45 1.2 1
+place mycelium_sanctum 96.95 121.45 1.0 1
+place mycelium_sanctum 99.05 129.85 0.9 1
+place fungal 87.85 124.25 1 1
+place fungal 94.85 129.15 1 1
+place fungal 85.05 131.25 1 1
+place fungal 97.65 133.35 1 1
+place fungal 88.55 127.05 .9 1
+place fungal 94.15 127.05 .9 1
+scatter blighted_tree 91 136 13 5 12 4
+place blood_observatory 205.75 166.45 1.2 1
+place blood_observatory 216.95 166.45 1.0 1
+place blood_observatory 219.05 174.85 0.9 1
+place pillar 207.85 169.25 1 1
+place pillar 214.85 174.15 1 1
+place pillar 205.05 176.25 1 1
+place pillar 217.65 178.35 1 1
+place brazier 208.55 172.05 .9 1
+place brazier 214.15 172.05 .9 1
+scatter dead_tree 211 181 13 5 12 4
+place purge_bastion 196.75 57.45 1.2 1
+place purge_bastion 207.95 57.45 1.0 1
+place purge_bastion 210.05 65.85 0.9 1
+place fence 198.85 60.25 1 1
+place fence 205.85 65.15 1 1
+place fence 196.05 67.25 1 1
+place fence 208.65 69.35 1 1
+place brazier 199.55 63.05 .9 1
+place brazier 205.15 63.05 .9 1
+scatter dead_tree 202 72 13 5 12 4
+place ledger_table 213.45 172.05 .85 1
+place ration_board 61.45 64.45 .9 1
+place boundary_marker 94.85 93.75 .8 1
+place brazier 67.65 70.75 1 1
+place brazier 112.25 67.95 1 1
+place fungal 121.35 81.95 1.2 1
+place roots 82.95 72.05 1 1
+
+village refuge 14 20
+village pilgrimage 14 20
+village graves 14 20
+village cathedral 14 20
+village growth 14 20
+wilderness 100 18 12 18 3 penitent bellkeeper crawler
+patch 1 54 62 15 13
+patch 1 128 62 15 13
+patch 1 202 62 15 13
+patch 1 165 126 15 13
+patch 3 91 126 15 13
+road 54 62 128 62 2
+road 128 62 202 62 2
+road 202 62 165 126 2
+road 165 126 91 126 2
+road 91 126 54 62 2
+patch 2 90 186 20 12
+patch 2 216 218 14 10
+patch 0 23 225 6 8
+road 46 174 91 126 2
+road 91 126 142 192 2
+road 142 192 211 171 2
+road 211 171 202 62 2
+place shrine 57.5 63.5 1 1
+place purge_bastion 44 54 1 1
+place purge_bastion 118 54 1 1
+place purge_bastion 192 54 1 1
+place purge_bastion 155 118 1 1
+place mycelium_sanctum 81 118 1 1
+
+# Resource supply storage stays off the central travel and interaction lanes.
+place supply_crate 63.5 67.5 .85 1
+place supply_barrel 65.5 67.5 .9 1
+place supply_crate 63.5 70.5 .7 -1
+scatter meadow_grass 40 74 7 5 12 2
+place supply_crate 137.5 67.5 .85 1
+place supply_barrel 139.5 67.5 .9 1
+place supply_crate 137.5 70.5 .7 -1
+scatter meadow_grass 114 74 7 5 12 2
+place supply_crate 211.5 67.5 .85 1
+place supply_barrel 213.5 67.5 .9 1
+place supply_crate 211.5 70.5 .7 -1
+scatter meadow_grass 188 74 7 5 12 2
+place supply_crate 174.5 131.5 .85 1
+place supply_barrel 176.5 131.5 .9 1
+place supply_crate 174.5 134.5 .7 -1
+scatter meadow_grass 151 138 7 5 12 2
+place hive_eggs 84.5 133.5 .9 1
+place hive_eggs 99.5 132.5 .7 -1
+place hive_eggs 84.5 99.5 .9 1
+place hive_eggs 99.5 98.5 .7 -1
+place hive_eggs 135.5 199.5 .9 1
+place hive_eggs 150.5 198.5 .7 -1
+scatter marsh_reeds 90 186 20 12 28 3
+scatter wild_rock 173 97 14 10 12 4
+
+# Eastern frontier: existing settlement coordinates carry over.
+region north_sluice 1 "북부 수문촌" 285 62 19 16 .37 .33 .22 .13 .23 .24 .46 .45 .35 .15 0
+region drowned_archive 4 "침수 기록도시" 273 137 19 17 .28 .31 .34 .14 .25 .29 .34 .43 .48 .17 0
+village north_sluice 15 12
+village drowned_archive 15 12
+
+# The main roads use settlement centers as endpoints for wilderness placement.
+patch 1 285 62 15 12
+patch 2 310 79 13 9
+patch 2 267 156 13 8
+patch 1 273 137 14 12
+patch 2 312 149 19 12
+patch 2 340 184 24 15
+patch 0 363 193 8 10
+road 202 62 285 62 2
+road 165 126 273 137 2
+road 285 62 273 137 2
+road 273 137 333 157 1
+road 333 157 358 165 1
+
+# Sluice, storehouse and fields. Structures stand outside the market approach.
+place union_storehouse 276.5 53.5 1.2 1
+place union_storehouse 295.5 53.5 .85 -1
+place arch 266.5 62.5 1 1
+place ration_board 283.5 68.5 .9 1
+place supply_crate 294.5 67.5 .85 1
+place supply_barrel 294.5 69.5 .85 1
+place fence 298.5 74.5 1 1
+place fence 301.5 74.5 1 1
+place wall 305.5 73.5 .9 -1
+place brazier 276.5 58.5 .85 1
+scatter meadow_grass 299 88 12 7 15 2
+scatter marsh_reeds 312 81 13 9 20 2
+
+# The raised archive path runs between flooded masonry and the infirmary.
+place blood_observatory 265.5 127.5 1.2 1
+place blood_observatory 281.5 128.5 .85 -1
+place arch 254.5 135.5 1 -1
+place shrine 276.5 143.5 .9 1
+place ledger_table 265.5 150.5 .8 1
+place wall 285.5 149.5 1 1
+place pillar 288.5 144.5 .9 -1
+place debris 286.5 152.5 1 1
+place brazier 277.5 131.5 .9 1
+place wall 355.5 159.5 1 -1
+place pillar 356.5 170.5 1 1
+place corpse 355.5 166.5 .85 1
+place blighted_tree 351.5 174.5 1.1 1
+scatter marsh_reeds 315 149 16 10 24 2
+scatter wild_rock 339 170 12 9 13 3
+scatter dead_tree 355 83 15 14 12 4
+
+# Greater eastern frontier
+region salt_crossing 1 "소금길 검문촌" 470 245 32 28 .43 .34 .24 .17 .25 .27 .43 .42 .32 .13 0
+village salt_crossing 19 4
+patch 1 470 245 16 13
+patch 0 511 215 18 14
+patch 2 435 283 25 18
+patch 4 510 276 24 19
+road 285 62 470 245 2
+place union_storehouse 459.5 235.5 1.2 1
+place ration_board 480.5 239.5 .9 1
+place arch 454.5 250.5 1.1 1
+place brazier 477.5 252.5 1 1
+place shrine 463.5 252.5 1 1
+place supply_crate 480.5 254.5 1 -1
+scatter dead_tree 502 214 28 20 27 5
+scatter marsh_reeds 435 283 25 18 30 3
+scatter meadow_grass 510 275 22 18 26 4
+scatter debris 378 154 33 25 24 4
+
+region glass_marsh 4 "유리습지 검역소" 680 390 32 28 .27 .35 .39 .13 .27 .34 .35 .46 .54 .15 0
+village glass_marsh 19 4
+patch 1 680 390 16 13
+patch 2 721 360 18 14
+patch 2 645 428 25 18
+patch 4 720 421 24 19
+road 470 245 680 390 2
+place blood_observatory 669.5 380.5 1.2 1
+place ledger_table 690.5 384.5 .9 1
+place pillar 664.5 395.5 1.1 1
+place brazier 687.5 397.5 1 1
+place shrine 673.5 397.5 1 1
+place supply_crate 690.5 399.5 1 -1
+scatter wild_rock 712 359 28 20 27 5
+scatter marsh_reeds 645 428 25 18 30 3
+scatter blighted_tree 720 420 22 18 26 4
+scatter debris 575 318 33 25 24 4
+
+region black_bridge 2 "흑교 난민촌" 915 525 32 28 .37 .29 .23 .13 .22 .24 .43 .37 .32 .16 0
+village black_bridge 19 4
+patch 1 915 525 16 13
+patch 0 956 495 18 14
+patch 2 880 563 25 18
+patch 4 955 556 24 19
+road 680 390 915 525 2
+place union_storehouse 904.5 515.5 1.2 1
+place ration_board 925.5 519.5 .9 1
+place arch 899.5 530.5 1.1 1
+place brazier 922.5 532.5 1 1
+place shrine 908.5 532.5 1 1
+place supply_crate 925.5 534.5 1 -1
+scatter dead_tree 947 494 28 20 27 5
+scatter marsh_reeds 880 563 25 18 30 3
+scatter meadow_grass 955 555 22 18 26 4
+scatter debris 798 458 33 25 24 4
+
+region hush_observatory 0 "침묵 관측소" 1135 682 32 28 .30 .32 .38 .14 .22 .31 .36 .38 .46 .14 0
+village hush_observatory 19 4
+patch 1 1135 682 16 13
+patch 2 1176 652 18 14
+patch 2 1100 720 25 18
+patch 4 1175 713 24 19
+road 915 525 1135 682 2
+place blood_observatory 1124.5 672.5 1.2 1
+place ledger_table 1145.5 676.5 .9 1
+place pillar 1119.5 687.5 1.1 1
+place brazier 1142.5 689.5 1 1
+place shrine 1128.5 689.5 1 1
+place supply_crate 1145.5 691.5 1 -1
+scatter wild_rock 1167 651 28 20 27 5
+scatter marsh_reeds 1100 720 25 18 30 3
+scatter blighted_tree 1175 712 22 18 26 4
+scatter debris 1025 604 33 25 24 4
+
+road 273 137 470 245 1
+road 470 245 915 525 1
+road 680 390 1135 682 1
+place brazier 288.5 66.5 .85 1
+place shrine 290.5 65.5 .9 1
+
+# Optional routes and landmarks beyond the settlement roads.
+patch 2 400 120 32 17
+patch 0 439 145 20 18
+patch 1 415 149 9 5
+road 358 165 415 149 1
+road 415 149 470 245 1
+place arch 414.5 143.5 1.2 1
+place corpse 420.5 148.5 1 1
+scatter marsh_reeds 400 120 30 16 26 3
+
+patch 0 552 343 26 19
+patch 1 555 311 13 8
+place purge_bastion 555.5 304.5 .95 1
+place brazier 561.5 311.5 .9 1
+scatter grave 541 314 15 8 17 2.5
+scatter dead_tree 519 338 26 20 25 4
+
+patch 2 768 401 33 22
+patch 2 807 429 29 21
+patch 4 787 417 15 3
+place pillar 785.5 413.5 1.2 1
+place pillar 785.5 422.5 .9 -1
+scatter marsh_reeds 770 408 31 24 28 3
+scatter wild_rock 814 433 20 17 18 4
+
+patch 0 1011 568 25 12
+patch 2 990 598 31 21
+patch 1 1025 618 10 7
+place arch 1022.5 614.5 1.1 -1
+place grave 1021.5 620.5 .9 1
+place boundary_marker 1030.5 622.5 1 1
+scatter dead_tree 977 622 24 17 18 4
+scatter debris 1024 630 19 10 21 3
+
+patch 2 1229 707 29 22
+patch 0 1203 662 14 20
+place statue 1240.5 661.5 .9 1
+place pillar 1243.5 667.5 1.2 -1
+scatter blighted_tree 1206 652 22 22 16 5

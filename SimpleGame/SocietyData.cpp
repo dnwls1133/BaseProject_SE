@@ -258,7 +258,7 @@ void WorldSociety::Load(const std::string& root, const std::string& file, const 
                     loaded.factions[npc.faction].leader = index;
                 }
                 loaded.npcs.push_back(npc);
-                Require(loaded.npcs.size() <= 128, "NPC limit is 128");
+                Require(loaded.npcs.size() <= MaxNpcCount, "too many initial NPCs");
             }
             else if (command == "diplomacy")
             {

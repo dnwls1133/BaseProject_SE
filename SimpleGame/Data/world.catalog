@@ -1,4 +1,5 @@
 # Change entry to select another world without adding a C++ level class.
 version 1
 # Original frontier: Levels/level1.world
-entry Levels/level1_east.world
+# Previous expansion: Levels/level1_east.world
+entry Levels/level1_east_wide.world

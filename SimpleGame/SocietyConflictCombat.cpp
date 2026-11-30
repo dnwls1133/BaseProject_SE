@@ -199,21 +199,24 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         if (!hive && n.combatClass == 3)
         {
             float dirtyDistance = 18;
-            for (int i = 0; i < int(contamination.size()); ++i)
+            const auto bounds = ContaminationBounds({n.x, n.y}, dirtyDistance);
+            for (int y = bounds.top; y <= bounds.bottom; ++y)
             {
-                if (contamination[i].density < .08f)
+                for (int x = bounds.left; x <= bounds.right; ++x)
                 {
-                    continue;
-                }
-                Point center{(i % contaminationWidth + .5f) * conflictCell,
-                             (i / contaminationWidth + .5f) * conflictCell};
-                const float distance = std::hypot(center.x - n.x, center.y - n.y);
-                if (distance < dirtyDistance && map.Visible(n.x, n.y, center.x, center.y))
-                {
-                    dirtyDistance = distance;
-                    goal = center;
-                    pattern = 3;
-                    engagement = true;
+                    if (contamination[y * contaminationWidth + x].density < .08f)
+                    {
+                        continue;
+                    }
+                    Point center{(x + .5f) * conflictCell, (y + .5f) * conflictCell};
+                    const float distance = std::hypot(center.x - n.x, center.y - n.y);
+                    if (distance < dirtyDistance && map.Visible(n.x, n.y, center.x, center.y))
+                    {
+                        dirtyDistance = distance;
+                        goal = center;
+                        pattern = 3;
+                        engagement = true;
+                    }
                 }
             }
         }

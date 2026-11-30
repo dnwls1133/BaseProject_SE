@@ -1,6 +1,7 @@
 #pragma once
 #include "Profiler.h"
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -32,13 +33,14 @@ inline std::string Path(const std::string& root, const std::string& relative)
     return (std::filesystem::path(root) / path).string();
 }
 
-inline std::string Read(const std::string& path)
+inline std::string Read(const std::string& path, std::size_t maximumBytes = 1024 * 1024)
 {
     PROFILE_SCOPE(Load);
     std::ifstream file(path, std::ios::binary | std::ios::ate);
     Require(static_cast<bool>(file), path + ": cannot open content file");
     auto size = file.tellg();
-    Require(size > 0 && size <= 1024 * 1024, path + ": invalid content size");
+    Require(size > 0 && size <= static_cast<std::streamoff>(maximumBytes),
+            path + ": invalid content size");
     std::string text(static_cast<std::size_t>(size), '\0');
     file.seekg(0);
     file.read(text.data(), static_cast<std::streamsize>(text.size()));

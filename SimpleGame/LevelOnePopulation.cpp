@@ -81,6 +81,23 @@ std::vector<Point> LevelOne::PrepareWildernessSpawns(const LevelData& definition
     {
         return candidates;
     }
+    const auto isVillageCenter = [&](int x, int y)
+    {
+        return std::any_of(definition.regions.begin(), definition.regions.end(),
+                           [&](const RegionDefinition& region)
+                           {
+                               return region.villageRadius > 0 && region.x == x && region.y == y;
+                           });
+    };
+    std::vector<const WorldRoad*> corridors;
+    for (const auto& road : definition.roads)
+    {
+        if (isVillageCenter(road.ax, road.ay) && isVillageCenter(road.bx, road.by))
+        {
+            corridors.push_back(&road);
+        }
+    }
+    constexpr int CorridorRadius = 24;
     for (const auto& cell : terrain.reachable)
     {
         // Uniformly sparse navigation candidates reduce repeated collision work.
@@ -89,28 +106,14 @@ std::vector<Point> LevelOne::PrepareWildernessSpawns(const LevelData& definition
             continue;
         }
         Point point{cell.x + .5f, cell.y + .5f};
-        bool village = false;
-        for (const auto& region : definition.regions)
-        {
-            if (region.villageRadius > 0 &&
-                std::hypot(point.x - region.x, point.y - region.y) < region.villageRadius + 4)
-            {
-                village = true;
-                break;
-            }
-        }
         bool betweenVillages = false;
-        for (const auto& road : definition.roads)
+        for (const auto* corridor : corridors)
         {
-            const auto endpoint = [&](int x, int y)
-            {
-                return std::any_of(definition.regions.begin(), definition.regions.end(),
-                                   [&](const RegionDefinition& r)
-                                   {
-                                       return r.villageRadius > 0 && r.x == x && r.y == y;
-                                   });
-            };
-            if (!endpoint(road.ax, road.ay) || !endpoint(road.bx, road.by))
+            const auto& road = *corridor;
+            if (cell.x < std::min(road.ax, road.bx) - CorridorRadius ||
+                cell.x > std::max(road.ax, road.bx) + CorridorRadius ||
+                cell.y < std::min(road.ay, road.by) - CorridorRadius ||
+                cell.y > std::max(road.ay, road.by) + CorridorRadius)
             {
                 continue;
             }
@@ -122,13 +125,26 @@ std::vector<Point> LevelOne::PrepareWildernessSpawns(const LevelData& definition
             }
             const float t = std::clamp(
                 ((point.x - road.ax) * dx + (point.y - road.ay) * dy) / length2, 0.f, 1.f);
-            if (std::hypot(point.x - road.ax - t * dx, point.y - road.ay - t * dy) <= 24)
+            if (std::hypot(point.x - road.ax - t * dx, point.y - road.ay - t * dy) <=
+                CorridorRadius)
             {
                 betweenVillages = true;
                 break;
             }
         }
-        if (!village && betweenVillages && terrain.CanStand(point.x, point.y, .4f))
+        if (!betweenVillages)
+        {
+            continue;
+        }
+        const bool village = std::any_of(definition.regions.begin(), definition.regions.end(),
+                                         [&](const RegionDefinition& region)
+                                         {
+                                             return region.villageRadius > 0 &&
+                                                    std::hypot(point.x - region.x,
+                                                               point.y - region.y) <
+                                                        region.villageRadius + 4;
+                                         });
+        if (!village && terrain.CanStand(point.x, point.y, .4f))
         {
             candidates.push_back(point);
         }
