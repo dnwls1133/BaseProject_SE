@@ -69,7 +69,8 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         // Bounded perception buckets provide victims; no view-dependent combat authority.
         for (int other : Nearby(n))
         {
-            if (npcs[other].faction == n.faction || !inAttack({npcs[other].x, npcs[other].y}))
+            if (!FactionsHostile(n.faction, npcs[other].faction) ||
+                !inAttack({npcs[other].x, npcs[other].y}))
             {
                 continue;
             }
@@ -115,7 +116,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         const auto& enemy = npcs[other];
         const float distance = std::hypot(enemy.x - n.x, enemy.y - n.y);
         const float score = distance - (other == n.target ? 1.5f : 0.f);
-        if (enemy.faction != n.faction && score < targetScore &&
+        if (FactionsHostile(n.faction, enemy.faction) && score < targetScore &&
             map.Visible(n.x, n.y, enemy.x, enemy.y))
         {
             target = other;
@@ -133,8 +134,9 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         goal = player;
     }
     bool engagement = target >= 0 || againstPlayer;
+    const bool frontline = hive || n.faction == knightFaction;
     n.target = againstPlayer ? -1 : target;
-    if (engagement && n.health < 25)
+    if (engagement && (n.health < 25 || (!frontline && n.combatClass == 0)))
     {
         const float dx = n.x - goal.x, dy = n.y - goal.y;
         const float length = std::max(.01f, std::hypot(dx, dy));
@@ -143,7 +145,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         MoveTo(n, {n.x + dx / length * 8, n.y + dy / length * 8}, dt, map);
         return true;
     }
-    if (!engagement && (n.combatClass == 0 || IsCourier(index)))
+    if (!engagement && (!frontline || n.combatClass == 0 || IsCourier(index)))
     {
         n.action = Action::Rest;
         return false;
@@ -182,8 +184,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         for (int objective : conflictObjectives)
         {
             const auto& region = regions[objective];
-            if (region.owner < 0 || region.owner == n.faction ||
-                diplomacy[n.faction][region.owner] >= rules.hostility)
+            if (!FactionsHostile(n.faction, region.owner))
             {
                 continue;
             }

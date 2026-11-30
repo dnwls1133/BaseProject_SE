@@ -14,7 +14,11 @@ bool WorldSociety::NewsContact(int from, int to, const RandomLevelMap& map) cons
     }
     const auto& a = npcs[from];
     const auto& b = npcs[to];
-    return a.faction == b.faction && std::hypot(a.x - b.x, a.y - b.y) <= 2.5f && a.windup <= 0 &&
+    const bool friendly = a.faction == b.faction ||
+                          (conflictEnabled && !IsHive(from) && !IsHive(to) &&
+                           FactionAttitude(a.faction, b.faction) > 0 &&
+                           FactionAttitude(b.faction, a.faction) > 0);
+    return friendly && std::hypot(a.x - b.x, a.y - b.y) <= 2.5f && a.windup <= 0 &&
            b.windup <= 0 && map.Visible(a.x, a.y, b.x, b.y);
 }
 

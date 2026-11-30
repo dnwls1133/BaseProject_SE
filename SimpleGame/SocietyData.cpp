@@ -53,6 +53,8 @@ void WorldSociety::Load(const std::string& root, const std::string& file, const 
         return;
     }
     WorldSociety loaded;
+    loaded.worldWidth = level.width;
+    loaded.worldHeight = level.height;
     std::string storyFile, lifeFile, economyFile, conflictFile;
     loaded.source = ContentData::Path(root, file);
     const std::string text = ContentData::Read(loaded.source);

@@ -72,6 +72,8 @@ struct PropScatter
 // Content changes replace files, not gameplay classes. IDs are resolved before scene mutation.
 struct LevelData
 {
+    static constexpr int MaxAxisTiles = 384;
+
     int width = 80, height = 64, startX = 12, startY = 15;
     int goalLevel = 3, goalPickups = 1, goalAllocated = 1;
     std::string title, introduction, sourceFile, simulationFile, societyFile;

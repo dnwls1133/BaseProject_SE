@@ -1,0 +1,19 @@
+# Regional indices, not player inventory. Changes are per world hour.
+version 1
+# clock: starting minute of day, world minutes per gameplay second
+clock 360 2
+# region: world region ID, food ratio, infection ratio, food/hour, infection/hour
+region refuge .65 .22 0 0
+region pilgrimage .50 .32 0 0
+region graves .46 .38 0 0
+region marsh .42 .50 0 0
+region cathedral .54 .42 0 0
+region growth .48 .68 0 0
+region burial .48 .35 0 0
+region redfield .45 .60 0 0
+region shallows .52 .48 0 0
+# event: ID, food <= threshold, infection >= threshold, cooldown world minutes,
+# food change, infection change, Korean message. Cooldown is per region.
+
+region north_sluice .78 .14 0 0
+region drowned_archive .42 .26 0 0

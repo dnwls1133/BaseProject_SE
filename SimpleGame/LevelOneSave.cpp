@@ -26,7 +26,14 @@ std::uint32_t SaveHash(const std::string& text)
 
 std::string LevelOne::SavePath() const
 {
-    return (std::filesystem::path(contentRoot).parent_path() / "Saves" / "world.save").string();
+    const auto directory = std::filesystem::path(contentRoot) / "Saves";
+    std::filesystem::path relative(worldFile);
+    if (relative == std::filesystem::path("Levels/level1.world"))
+    {
+        return (directory / "world.save").string();
+    }
+    relative.replace_extension(".save");
+    return (directory / relative).string();
 }
 
 bool LevelOne::SaveWorld(bool manual)
@@ -230,8 +237,8 @@ bool LevelOne::RestoreWorld(bool automatic)
                     enemy.windup = row.Number(0, 5);
                     enemy.flash = row.Number(0, 1);
                     enemy.phase = row.Number(0, 1e9f);
-                    enemy.attackX = row.Number(0, 256);
-                    enemy.attackY = row.Number(0, 256);
+                    enemy.attackX = row.Number(0, static_cast<float>(map.Width));
+                    enemy.attackY = row.Number(0, static_cast<float>(map.Height));
                     enemy.movement = row.Number(0, 1);
                     enemy.facing = row.Number(-1, 1);
                     enemy.strikeTime = row.Number(0, 1);
@@ -260,7 +267,8 @@ bool LevelOne::RestoreWorld(bool automatic)
                 else if (command == "drop_state")
                 {
                     Require(restoredDrops.size() < 10000, "too many saved drops");
-                    const float x = row.Number(0, 256), y = row.Number(0, 256);
+                    const float x = row.Number(0, static_cast<float>(map.Width));
+                    const float y = row.Number(0, static_cast<float>(map.Height));
                     const bool potion = row.Integer(0, 1) != 0;
                     restoredDrops.emplace_back(this, x, y, potion, false);
                     restoredDrops.back().SetTickEnabled(false);

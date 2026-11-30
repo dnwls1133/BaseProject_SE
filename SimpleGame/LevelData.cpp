@@ -59,14 +59,14 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
             if (command == "size")
             {
                 once(command);
-                loaded.width = row.Integer(24, 256);
-                loaded.height = row.Integer(24, 256);
+                loaded.width = row.Integer(24, MaxAxisTiles);
+                loaded.height = row.Integer(24, MaxAxisTiles);
             }
             else if (command == "start")
             {
                 once(command);
-                loaded.startX = row.Integer(2, 253);
-                loaded.startY = row.Integer(2, 253);
+                loaded.startX = row.Integer(2, MaxAxisTiles - 3);
+                loaded.startY = row.Integer(2, MaxAxisTiles - 3);
             }
             else if (command == "title" || command == "introduction" || command == "enemies" ||
                      command == "props" || command == "rules" || command == "simulation" ||
@@ -117,8 +117,8 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                 Require(singleton.insert("region:" + region.id).second, "duplicate region");
                 region.style = row.Integer(0, 5);
                 region.name = row.Word();
-                region.x = row.Integer(2, 253);
-                region.y = row.Integer(2, 253);
+                region.x = row.Integer(2, MaxAxisTiles - 3);
+                region.y = row.Integer(2, MaxAxisTiles - 3);
                 region.radiusX = row.Integer(2, 40);
                 region.radiusY = row.Integer(2, 40);
                 region.floor = ReadColor(row);
@@ -162,8 +162,8 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
             {
                 TerrainPatch patch;
                 patch.tile = row.Integer(0, 4);
-                patch.x = row.Integer(1, 254);
-                patch.y = row.Integer(1, 254);
+                patch.x = row.Integer(1, MaxAxisTiles - 2);
+                patch.y = row.Integer(1, MaxAxisTiles - 2);
                 patch.rx = row.Integer(1, 40);
                 patch.ry = row.Integer(1, 40);
                 loaded.patches.push_back(patch);
@@ -171,10 +171,10 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
             else if (command == "road")
             {
                 WorldRoad road;
-                road.ax = row.Integer(2, 253);
-                road.ay = row.Integer(2, 253);
-                road.bx = row.Integer(2, 253);
-                road.by = row.Integer(2, 253);
+                road.ax = row.Integer(2, MaxAxisTiles - 3);
+                road.ay = row.Integer(2, MaxAxisTiles - 3);
+                road.bx = row.Integer(2, MaxAxisTiles - 3);
+                road.by = row.Integer(2, MaxAxisTiles - 3);
                 road.radius = row.Integer(1, 4);
                 loaded.roads.push_back(road);
             }
@@ -182,8 +182,8 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
             {
                 PropPlacement prop;
                 prop.id = row.Word();
-                prop.x = row.Number(1, 254);
-                prop.y = row.Number(1, 254);
+                prop.x = row.Number(1, MaxAxisTiles - 2);
+                prop.y = row.Number(1, MaxAxisTiles - 2);
                 prop.scale = row.Number(.5f, 1.3f);
                 prop.facing = static_cast<float>(row.Integer(-1, 1));
                 Require(prop.facing != 0, "facing must be -1 or 1");
@@ -193,8 +193,8 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
             {
                 PropScatter scatter;
                 scatter.id = row.Word();
-                scatter.x = row.Integer(2, 253);
-                scatter.y = row.Integer(2, 253);
+                scatter.x = row.Integer(2, MaxAxisTiles - 3);
+                scatter.y = row.Integer(2, MaxAxisTiles - 3);
                 scatter.rx = row.Integer(1, 96);
                 scatter.ry = row.Integer(1, 96);
                 scatter.count = row.Integer(1, 100);

@@ -116,12 +116,13 @@ class WorldSociety
         float density = 0, scar = 0, fire = 0;
     };
 
-    bool TwoFactionWar() const
+    bool HasConflict() const
     {
         return conflictEnabled;
     }
 
     bool IsHive(int index) const;
+    bool FactionsHostile(int first, int second) const;
 
     bool IsCourier(int index) const
     {
@@ -520,6 +521,7 @@ class WorldSociety
     void ExchangeNews(WorldSimulation& world, const RandomLevelMap& map);
     bool TickCourier(int index, float dt, WorldSimulation& world, const RandomLevelMap& map);
     bool conflictEnabled = false;
+    int worldWidth = 0, worldHeight = 0;
     int hiveFaction = -1, knightFaction = -1, contaminationWidth = 0;
     float conflictCell = 4, conflictClock = 0, spreadRate = .08f, scarSeconds = 35;
     std::vector<Contamination> contamination;

@@ -14,6 +14,14 @@ bool WorldSociety::IsHive(int index) const
            npcs[index].faction == hiveFaction;
 }
 
+bool WorldSociety::FactionsHostile(int first, int second) const
+{
+    const int count = static_cast<int>(diplomacy.size());
+    return first >= 0 && first < count && second >= 0 && second < count && first != second &&
+           (FactionAttitude(first, second) < rules.hostility ||
+            FactionAttitude(second, first) < rules.hostility);
+}
+
 const char* WorldSociety::AttackPatternName(int pattern) const
 {
     static const char* names[] = {"대기",      "횡베기",    "관통 찌르기", "정화 화염",
@@ -44,9 +52,9 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
                               Require(seen.insert(command).second, "duplicate conflict rules");
                               knightFaction = FactionIndex(row.Word());
                               hiveFaction = FactionIndex(row.Word());
-                              Require(factions.size() == 2 && knightFaction >= 0 &&
-                                          hiveFaction >= 0 && knightFaction != hiveFaction,
-                                      "conflict requires exactly two factions");
+                              Require(knightFaction >= 0 && hiveFaction >= 0 &&
+                                          knightFaction != hiveFaction,
+                                      "conflict requires distinct knight and hive factions");
                               conflictCell = row.Number(2, 8);
                               spreadRate = row.Number(.005f, .3f);
                               scarSeconds = row.Number(5, 180);
@@ -104,7 +112,9 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
     {
         Require(seen.count("unit:" + n.id) != 0, "missing unit profile: " + n.id);
         Require(n.faction != hiveFaction || n.combatClass >= 4, "hive requires biological profile");
-        Require(n.faction != knightFaction || n.combatClass <= 3, "invalid knight profile");
+        Require(n.faction == hiveFaction || n.combatClass <= 3, "invalid human combat profile");
+        Require(n.faction == knightFaction || n.combatClass != 3,
+                "only the knight faction uses purification units");
     }
     diplomacy[knightFaction][hiveFaction] = diplomacy[hiveFaction][knightFaction] = -100;
     conflictObjectives.clear();

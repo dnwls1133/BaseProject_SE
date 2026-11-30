@@ -56,8 +56,8 @@ bool WorldSociety::ReadConflict(const std::string& command, ContentData::Row& ro
         n.attackPattern = row.Integer(0, 7);
         n.attackSequence = row.Integer(0, 1000000000);
         n.attackDuration = row.Number(.3f, 3);
-        const float width = contaminationWidth * conflictCell;
-        const float height = float(contamination.size() / contaminationWidth) * conflictCell;
+        const float width = static_cast<float>(worldWidth);
+        const float height = static_cast<float>(worldHeight);
         n.attackOrigin = {row.Number(0, width), row.Number(0, height)};
         n.attackPoint = {row.Number(0, width), row.Number(0, height)};
     }
@@ -75,7 +75,7 @@ void WorldSociety::FinishConflictRestore() const
         return;
     }
     using ContentData::Require;
-    Require(factions.size() == 2 && restoreSeen.count("war_clock"), "incomplete conflict save");
+    Require(restoreSeen.count("war_clock"), "incomplete conflict save");
     for (int i = 0; i < int(contamination.size()); ++i)
     {
         Require(restoreSeen.count("war_cell" + std::to_string(i)) != 0, "missing war cell");

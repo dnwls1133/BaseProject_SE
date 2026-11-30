@@ -215,7 +215,7 @@ void LevelOne::PublishMonitoring(float dt)
                         !society.IsHive(int(i)) && i < lives.size() && lives[i].satiation < 35;
                 }
             }
-            if (village && npc.Alive() && npc.faction != region.owner &&
+            if (village && npc.Alive() && society.FactionsHostile(npc.faction, region.owner) &&
                 std::hypot(npc.x - region.x, npc.y - region.y) < definition->villageRadius + 8)
             {
                 ++threats;

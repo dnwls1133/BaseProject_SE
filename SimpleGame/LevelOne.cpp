@@ -435,7 +435,7 @@ void LevelOne::Kill(Enemy& enemy, bool playerCredit)
 void LevelOne::Attack()
 {
     // Hive units are ordinary hostiles; X is still required to attack inhabitants.
-    if (keys['x'] || society.TwoFactionWar())
+    if (keys['x'] || society.HasConflict())
     {
         for (std::size_t i = 0; i < society.Npcs().size(); ++i)
         {

@@ -60,8 +60,8 @@ void WorldSociety::LoadLife(const std::string& root, const std::string& file)
                               p.kind = row.Word();
                               p.model = row.Word();
                               p.region = RegionIndex(row.Word());
-                              p.position.x = row.Number(0, 512);
-                              p.position.y = row.Number(0, 512);
+                              p.position.x = row.Number(0, static_cast<float>(worldWidth));
+                              p.position.y = row.Number(0, static_cast<float>(worldHeight));
                               p.capacity = row.Integer(1, 12);
                               p.medicine = row.Number(0, 100);
                               Require(p.region >= 0 && site(p.id) < 0 && places.size() < 128,

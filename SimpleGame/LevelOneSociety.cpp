@@ -131,12 +131,12 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         pose.attack =
             npc.windup > 0
                 ? .01f + .44f * (1 -
-                                 std::min(1.f, npc.windup / (society.TwoFactionWar()
+                                 std::min(1.f, npc.windup / (society.HasConflict()
                                                                  ? npc.attackDuration
                                                                  : society.AttackWindupDuration())))
             : npc.strikeTime > 0 ? .45f + .55f * (1 - npc.strikeTime / .3f)
                                  : 0;
-        pose.attackStyle = society.TwoFactionWar() ? npc.attackPattern : 0;
+        pose.attackStyle = society.HasConflict() ? npc.attackPattern : 0;
         pose.activity = society.LifeActivity(static_cast<int>(citizen.index));
         Vec3 position{npc.x, Terrain3D::Height(npc.x, npc.y), npc.y};
         meshCache3D.Draw(r, CitizenModel(npc), position, npc.yaw, .94f, pose);
@@ -144,7 +144,7 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         {
             meshCache3D.Draw(r, static_cast<int>(faction.emblem), position, npc.yaw, .94f, pose);
         }
-        if (society.TwoFactionWar() && npc.Alive() && (npc.windup > 0 || npc.effectTime > 0))
+        if (society.HasConflict() && npc.Alive() && (npc.windup > 0 || npc.effectTime > 0))
         {
             const bool hive = society.IsHive(int(citizen.index));
             const Color effect = hive ? Color(.52f, .16f, .38f) : Color(1.f, .42f, .07f);

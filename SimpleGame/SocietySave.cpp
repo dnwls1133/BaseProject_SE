@@ -299,8 +299,8 @@ bool WorldSociety::ReadRow(const std::string& command, ContentData::Row& row)
         restoredNpcs[index] = true;
         n.faction = readFaction();
         n.region = readRegion();
-        n.x = row.Number(0, 256);
-        n.y = row.Number(0, 256);
+        n.x = row.Number(0, static_cast<float>(worldWidth));
+        n.y = row.Number(0, static_cast<float>(worldHeight));
         n.health = row.Number(0, 100);
         n.food = row.Number(0, 1000000);
         n.infection = row.Number(0, 1);
@@ -350,15 +350,16 @@ bool WorldSociety::ReadRow(const std::string& command, ContentData::Row& row)
     {
         int n = readNpc();
         unique(npcs[n].id);
-        npcs[n].pathCell = row.Integer(-1, 65536);
-        npcs[n].waypoint = static_cast<std::size_t>(row.Integer(0, 65536));
-        const int count = row.Integer(0, 65536);
+        const int cells = worldWidth * worldHeight;
+        npcs[n].pathCell = row.Integer(-1, cells - 1);
+        npcs[n].waypoint = static_cast<std::size_t>(row.Integer(0, cells));
+        const int count = row.Integer(0, cells);
         Require(npcs[n].waypoint <= static_cast<std::size_t>(count), "invalid waypoint");
         for (int i = 0; i < count; ++i)
         {
             Point point;
-            point.x = row.Number(0, 256);
-            point.y = row.Number(0, 256);
+            point.x = row.Number(0, static_cast<float>(worldWidth));
+            point.y = row.Number(0, static_cast<float>(worldHeight));
             npcs[n].path.push_back(point);
         }
     }
