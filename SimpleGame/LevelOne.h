@@ -28,6 +28,11 @@ class LevelOne
         return contentError;
     }
 
+    bool IsExitMenuOpen() const
+    {
+        return paused || stats.health <= 0;
+    }
+
     void Key(unsigned char key, bool down);
     void ClearInput();
     void Update(float dt);

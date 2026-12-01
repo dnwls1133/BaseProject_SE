@@ -647,8 +647,8 @@ void Game::DrawUI(Renderer& r)
                           : "WASD 이동 · E 대화와 조사 · 1 / 2 선택",
                       ink, 20);
         r.Text(x + 28, y + 200,
-               done ? "[E] 첫 레벨 입장   [R] 튜토리얼 다시 시작" : "[ESC] 마을로 돌아가기", muted,
-               18);
+               paused ? "[ESC] 계속    [X] 게임 종료" : "[E] 첫 레벨 입장   [R] 튜토리얼 다시 시작",
+               muted, 18);
         if (done)
         {
             r.Text(x + 28, y + 246,

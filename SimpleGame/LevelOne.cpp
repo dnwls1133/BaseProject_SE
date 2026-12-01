@@ -1211,7 +1211,7 @@ void LevelOne::DrawMenus(Renderer& r)
         r.Text(x + 24, y + 316, "[Tab / ESC] 돌아가기 · 능력치 창에서는 전투가 멈춥니다.", muted,
                17);
     }
-    if (paused || stats.health <= 0)
+    if (IsExitMenuOpen())
     {
         r.Rect(0, 0, static_cast<float>(r.Width()), static_cast<float>(r.Height()),
                Color(0, 0, 0, .78f));
@@ -1222,6 +1222,8 @@ void LevelOne::DrawMenus(Renderer& r)
                           ? "[R] 재도전 · 획득한 경험치와 능력치는 유지되고 맵은 새로 생성됩니다."
                           : "[ESC] 계속 · 시작 제단에서 E 회복 / R 새 사냥터",
                       ink, 19);
+        r.Text(76, 315, stats.health <= 0 ? "[X] 게임 종료" : "[K] 저장    [X] 게임 종료",
+               ink, 18);
         r.Text(76, 355, modelCache.Status(), muted, 16);
     }
 }

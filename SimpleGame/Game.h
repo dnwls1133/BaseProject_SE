@@ -22,6 +22,11 @@ class Game
     void Render(Renderer& renderer);
     void ClearInput();
 
+    bool IsExitMenuOpen() const
+    {
+        return inFirstLevel ? levelOne.IsExitMenuOpen() : paused;
+    }
+
   private:
     LevelOne levelOne;
     MeshCache3D meshCache3D;

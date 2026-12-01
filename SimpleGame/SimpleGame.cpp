@@ -105,7 +105,7 @@ unsigned char AsciiKey(int key, int modifiers)
     }
 }
 
-void Key(GLFWwindow*, int key, int, int action, int modifiers)
+void Key(GLFWwindow* window, int key, int, int action, int modifiers)
 {
     if (action == GLFW_REPEAT)
     {
@@ -114,6 +114,12 @@ void Key(GLFWwindow*, int key, int, int action, int modifiers)
 
     if (action != GLFW_PRESS && action != GLFW_RELEASE)
     {
+        return;
+    }
+
+    if (action == GLFW_PRESS && key == GLFW_KEY_X && game.IsExitMenuOpen())
+    {
+        glfwSetWindowShouldClose(window, GLFW_TRUE);
         return;
     }
 
@@ -281,6 +287,10 @@ int main()
         while (!glfwWindowShouldClose(window))
         {
             glfwPollEvents();
+            if (glfwWindowShouldClose(window))
+            {
+                break;
+            }
             const auto now = std::chrono::steady_clock::now();
             if (now >= nextTickDue)
             {
