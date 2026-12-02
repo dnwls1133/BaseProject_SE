@@ -202,6 +202,11 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
             const float distance = std::hypot(regions[source].x - regions[buyer].x,
                                               regions[source].y - regions[buyer].y);
             order.freight = economyRules.freight + distance * .015f;
+            const auto bonus = economyFreightBonuses.find({source, int(buyer)});
+            if (bonus != economyFreightBonuses.end())
+            {
+                order.freight += bonus->second;
+            }
             if (economyRegions[buyer].coins < order.units * order.unitPrice + order.freight)
             {
                 continue;

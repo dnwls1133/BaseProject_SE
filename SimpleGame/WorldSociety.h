@@ -573,6 +573,7 @@ class WorldSociety
     std::vector<EconomyWorker> economyWorkers;
     std::vector<EconomyRecipe> economyRecipes;
     std::vector<EconomyOrder> economyOrders;
+    std::map<std::pair<int, int>, float> economyFreightBonuses;
     EconomyRules economyRules;
     std::uint64_t nextEconomyTick = 0;
     void LoadEconomy(const std::string& root, const std::string& file);

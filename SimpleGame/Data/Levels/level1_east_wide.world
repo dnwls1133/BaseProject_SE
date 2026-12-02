@@ -251,6 +251,11 @@ road 165 126 273 137 2
 road 285 62 273 137 2
 road 273 137 333 157 1
 road 333 157 358 165 1
+# Short approaches from the settlement centers to the warehouse and market.
+road 285 62 290 63 1
+road 285 62 286 65 1
+road 273 137 278 138 1
+road 273 137 274 140 1
 
 # Sluice, storehouse and fields. Structures stand outside the market approach.
 place union_storehouse 276.5 53.5 1.2 1
@@ -297,6 +302,8 @@ patch 0 511 215 18 14
 patch 2 435 283 25 18
 patch 4 510 276 24 19
 road 285 62 470 245 2
+road 470 245 476 241 1
+road 470 245 473 248 1
 place union_storehouse 459.5 235.5 1.2 1
 place ration_board 480.5 239.5 .9 1
 place arch 454.5 250.5 1.1 1
@@ -366,7 +373,7 @@ scatter marsh_reeds 1100 720 25 18 30 3
 scatter blighted_tree 1175 712 22 18 26 4
 scatter debris 1025 604 33 25 24 4
 
-road 273 137 470 245 1
+road 273 137 470 245 2
 road 470 245 915 525 1
 road 680 390 1135 682 1
 place brazier 288.5 66.5 .85 1

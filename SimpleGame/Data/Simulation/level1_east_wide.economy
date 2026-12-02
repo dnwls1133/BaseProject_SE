@@ -28,6 +28,9 @@ recipe drowned_archive_clinic 1 0 1 4 11 1.0
 # Greater eastern frontier
 market salt_crossing salt_crossing_warehouse salt_crossing_market salt_crossing_clinic 95 7 34 10 10
 recipe salt_crossing_farm 0 2 0.3 4 10 .8
+# Compensation for the round trip on the longer archive crossing.
+freight_bonus salt_crossing drowned_archive 1.8
+freight_bonus drowned_archive salt_crossing 1.8
 market glass_marsh glass_marsh_warehouse glass_marsh_market glass_marsh_clinic 95 7 34 10 10
 recipe glass_marsh_clinic 1 0 1 4 10 .8
 market black_bridge black_bridge_warehouse black_bridge_market black_bridge_clinic 95 7 34 10 10

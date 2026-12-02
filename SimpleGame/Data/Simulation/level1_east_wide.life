@@ -252,7 +252,7 @@ route cathedral_warehouse drowned_archive_market
 # Greater eastern frontier
 place salt_crossing_rest "소금길 검문촌 숙소" rest Bedroll salt_crossing 464.25 248.25 8 0
 place salt_crossing_warehouse "소금길 검문촌 창고" warehouse Cart salt_crossing 476.25 241.25 6 0
-place salt_crossing_clinic "소금길 검문촌 진료소" clinic MedicalCot salt_crossing 466.25 250.25 5 18
+place salt_crossing_clinic "소금길 검문촌 진료소" clinic MedicalCot salt_crossing 466.25 250.25 5 6
 place salt_crossing_farm "소금길 검문촌 작물밭" farm FieldBed salt_crossing 473.25 255.25 6 0
 place salt_crossing_market "소금길 검문촌 교역 마당" market NoticeBoard salt_crossing 473.25 248.25 8 0
 place salt_crossing_watch "소금길 검문촌 경계 초소" watch Fence salt_crossing 477.25 239.25 4 0
@@ -263,6 +263,8 @@ resident salt_crossing_02 salt_crossing_rest salt_crossing_clinic 7 7 40
 resident salt_crossing_03 salt_crossing_rest salt_crossing_farm 8 7 45
 route north_sluice_warehouse salt_crossing_market
 route salt_crossing_warehouse north_sluice_market
+route salt_crossing_warehouse drowned_archive_market
+route drowned_archive_warehouse salt_crossing_market
 place glass_marsh_rest "유리습지 검역소 숙소" rest Bedroll glass_marsh 674.25 393.25 8 0
 place glass_marsh_warehouse "유리습지 검역소 창고" warehouse Cart glass_marsh 686.25 386.25 6 0
 place glass_marsh_clinic "유리습지 검역소 진료소" clinic MedicalCot glass_marsh 676.25 395.25 5 18

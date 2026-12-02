@@ -169,7 +169,7 @@ territory salt_crossing union .61 .34 .12 .24 .22
 npc salt_crossing_00 "가현 소금상" merchant profit union salt_crossing RefugeGear 468.5 244.5 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
 npc salt_crossing_01 "라트 길목 경비" guard protect union salt_crossing RefugeGear 474.5 243.5 .79 .36 .59 .55 .58 .42 .61 7 .12 9 2.8
 npc salt_crossing_02 "미엘 둑 치료사" healer aid union salt_crossing RefugeGear 466.5 247.5 .58 .32 .86 .43 .59 .69 .78 7 .12 5 2.6
-npc salt_crossing_03 "타린 건조장 일꾼" refugee survive union salt_crossing RefugeGear 472.5 250.5 .56 .47 .69 .54 .56 .81 .73 7 .12 5 2.5
+npc salt_crossing_03 "타린 건조장 수레상" merchant survive union salt_crossing RefugeGear 472.5 250.5 .56 .75 .69 .54 .56 .81 .73 7 .12 5 3
 territory glass_marsh research .61 .34 .21 .24 .22
 npc glass_marsh_00 "유렌 약재 중개인" merchant profit research glass_marsh ResearchGear 678.5 389.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
 npc glass_marsh_01 "호안 습지 순찰병" guard protect research glass_marsh ResearchGear 684.5 388.5 .79 .36 .59 .55 .58 .42 .61 7 .21 9 2.8

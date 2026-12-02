@@ -179,6 +179,9 @@ ChurchRegalia, RefugeGear, SporeMantle, ResearchGear, PurgeArmor의 외부 장�
 
 ## 경제 데이터 추가 — 2026-10-14
 - level1.society의 economy 항목 → Simulation/level1.economy. version 1의 rules/market/recipe 레코드로 지역 금고·자재·목표 재고·가격·생산 투입/산출/임금을 정의한다.
+- 동부 대확장판의 `freight_bonus <공급 지역 ID> <구매 지역 ID> <가산 운임>`은
+  `.life`에 정의된 한 방향의 교역로에 0~5의 운임을 더한다. 양방향 보상은 두 행으로
+  정의하며, 구매 지역이 기존 주문과 같은 경로로 운임을 지불한다.
 - 장소와 운송 경로는 level1.life를 재사용하며 기존 모델 캐시 형식은 변경하지 않는다. 상세 스키마와 저장 변경은 ECONOMY_AND_RECIPROCAL_CONFLICT.md를 따른다.
 
 ## 지속 목표 정책 — 2026-10-21

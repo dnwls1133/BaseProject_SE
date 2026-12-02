@@ -83,6 +83,24 @@ void WorldSociety::LoadEconomy(const std::string& root, const std::string& file)
                     target = row.Number(1, 80);
                 }
             }
+            else if (command == "freight_bonus")
+            {
+                const int source = RegionIndex(row.Word());
+                const int destination = RegionIndex(row.Word());
+                const float bonus = row.Number(0, 5);
+                const bool hasRoute = std::any_of(
+                    tradeRoutes.begin(), tradeRoutes.end(),
+                    [&](const auto& route)
+                    {
+                        return places[route.first].region == source &&
+                               places[route.second].region == destination;
+                    });
+                Require(source >= 0 && destination >= 0 && source != destination && hasRoute,
+                        "freight bonus requires an authored trade route");
+                const bool inserted =
+                    economyFreightBonuses.emplace(std::make_pair(source, destination), bonus).second;
+                Require(inserted, "duplicate freight bonus for trade route");
+            }
             else if (command == "recipe")
             {
                 EconomyRecipe recipe;
