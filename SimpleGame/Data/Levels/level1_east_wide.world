@@ -1,6 +1,6 @@
 version 1
 title "성혈의 변경 · 동부 대확장판"
-introduction "동부 대확장판 · 북부 수문촌 · F 주민 대화 · J 세계 기록 · K 저장 · L 불러오기. 주민들은 당신 없이도 행동합니다."
+introduction "북부 수문촌 · 남쪽 침수 기록도시, 남동쪽 소금길 검문촌. M 전체 지도 · F 주민 대화 · J 세계 기록."
 size 1280 768
 start 285 62
 enemies enemies.actors
@@ -263,6 +263,9 @@ place fence 298.5 74.5 1 1
 place fence 301.5 74.5 1 1
 place wall 305.5 73.5 .9 -1
 place brazier 276.5 58.5 .85 1
+place pillar 278.5 73.5 1.05 1
+place ration_board 302.5 72.5 .95 1
+place brazier 309.5 79.5 .9 1
 scatter meadow_grass 299 88 12 7 15 2
 scatter marsh_reeds 312 81 13 9 20 2
 
@@ -276,6 +279,8 @@ place wall 285.5 149.5 1 1
 place pillar 288.5 144.5 .9 -1
 place debris 286.5 152.5 1 1
 place brazier 277.5 131.5 .9 1
+place arch 267.5 120.5 1.15 1
+place marsh_reeds 270.5 116.5 1.1 -1
 place wall 355.5 159.5 1 -1
 place pillar 356.5 170.5 1 1
 place corpse 355.5 166.5 .85 1
@@ -298,6 +303,10 @@ place arch 454.5 250.5 1.1 1
 place brazier 477.5 252.5 1 1
 place shrine 463.5 252.5 1 1
 place supply_crate 480.5 254.5 1 -1
+place fence 461.5 228.5 1 1
+place fence 464.5 230.5 1 -1
+place supply_barrel 466.5 232.5 .9 1
+place brazier 465.5 226.5 .85 1
 scatter dead_tree 502 214 28 20 27 5
 scatter marsh_reeds 435 283 25 18 30 3
 scatter meadow_grass 510 275 22 18 26 4
@@ -362,6 +371,22 @@ road 470 245 915 525 1
 road 680 390 1135 682 1
 place brazier 288.5 66.5 .85 1
 place shrine 290.5 65.5 .9 1
+
+# Waterline ruins on the archive approach. The stone markers flank the road.
+patch 2 268 101 7 6
+patch 1 275 101 6 5
+place pillar 274.5 101.5 1.25 1
+place pillar 283.5 103.5 .85 -1
+place debris 275.5 103.5 .85 1
+
+# Abandoned salt weigh station. The short spur leaves the main road open.
+patch 1 366 153 7 5
+road 374 150 368 154 1
+place arch 364.5 151.5 1.1 1
+place cart 367.5 150.5 .9 -1
+place supply_barrel 365.5 154.5 .8 1
+place shrine 366.5 155.5 .85 1
+place corpse 369.5 156.5 .85 -1
 
 # Optional routes and landmarks beyond the settlement roads.
 patch 2 400 120 32 17

@@ -46,14 +46,22 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
             }
             if (tile == 4)
             {
-                c = Color(c.r * .8f, c.g * .7f, c.b * .6f);
+                c = Color(c.r + .08f, c.g + .04f, c.b + .015f);
             }
             const unsigned hash =
                 (unsigned(x) * 73856093u) ^ (unsigned(z) * 19349663u) ^ map.seed;
             const float variation = .87f + float(hash % 19) * .01f;
-            const float kind = tile == 2 ? 7.f : tile == 1 ? 5.f : 2.f;
-            const int layer = tile == 1 ? stoneLayer :
-                              region.style == 5 ? contaminationLayer : soilLayer;
+            const bool stone = tile == 1 || tile == 4;
+            const float kind = tile == 2 ? float(Material::Water)
+                                : stone  ? float(Material::Paving)
+                                         : float(Material::Earth);
+            int layer = -1;
+            if (surfaces && tile != 2)
+            {
+                layer = stone ? stoneLayer : (region.style == 5 ? contaminationLayer : soilLayer);
+            }
+            const Color tint = layer < 0 ? c : Color(.65f + 1.2f * c.r, .65f + 1.2f * c.g,
+                                                     .65f + 1.2f * c.b);
             const auto p = [](float x, float z)
             {
                 return Vec3{x, Height(x, z), z};
@@ -65,12 +73,11 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
                 const Vec3 normal = Normalize(Cross(p1 - p0, p2 - p0));
                 for (Vec3 pos : {p0, p1, p2})
                 {
-                    Vertex3D vertex{pos, normal, c.r * variation, c.g * variation,
-                                    c.b * variation, kind};
-                    if (surfaces && tile != 2)
+                    Vertex3D vertex{pos, normal, tint.r * variation, tint.g * variation,
+                                    tint.b * variation, kind};
+                    if (layer >= 0)
                     {
                         vertex.uvLayer = {pos.x * .5f, pos.z * .5f, float(layer)};
-                        vertex.r = vertex.g = vertex.b = variation;
                     }
                     mesh->vertices.push_back(vertex);
                 }
