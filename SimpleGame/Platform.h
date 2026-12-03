@@ -16,6 +16,7 @@ struct MemoryUsage
 
 std::filesystem::path ExecutablePath();
 std::filesystem::path ExecutableDirectory();
+bool OpenLocalHttpPage(std::uint16_t port);
 std::uint64_t ProcessId();
 std::optional<std::uint64_t> ProcessCpuTime100ns();
 MemoryUsage GetMemoryUsage();

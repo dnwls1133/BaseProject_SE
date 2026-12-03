@@ -21,6 +21,7 @@ This program is distributed WITHOUT ANY WARRANTY.
 #include "Renderer.h"
 #include "Game.h"
 #include "Platform.h"
+#include "WorldMonitor.h"
 
 namespace
 {
@@ -276,6 +277,7 @@ int main()
         return 1;
     }
 
+    WorldMonitor::StartBrowser(std::filesystem::path("Data") / "WorldMonitor" / "monitor.html");
     Profile::StartGameplay();
     constexpr auto period = std::chrono::microseconds(16667);
     auto previousTick = std::chrono::steady_clock::now();
@@ -316,6 +318,7 @@ int main()
         result = 1;
     }
 
+    WorldMonitor::StopBrowser();
     Profile::Shutdown();
     renderer.reset();
     glfwDestroyWindow(window);

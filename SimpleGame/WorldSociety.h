@@ -409,8 +409,15 @@ class WorldSociety
         return economyOrders;
     }
 
+    const std::map<std::pair<int, int>, EconomyTradeRelation>& EconomyTradeRelations() const
+    {
+        return economyTradeRelations;
+    }
+
+    bool IsEconomyTradeEnvoy(int index) const;
     float EconomyStock(int region, int good, const WorldSimulation& world) const;
-    int EconomyCargoKind(int npc) const;
+    const EconomyOrder* ActiveEconomyOrder(int npc) const;
+    bool EconomyTradeAllowed(int source, int destination) const;
     float EconomyProgress(int place) const;
     static const char* EconomyGoodName(int good);
 
@@ -574,11 +581,20 @@ class WorldSociety
     std::vector<EconomyRecipe> economyRecipes;
     std::vector<EconomyOrder> economyOrders;
     std::map<std::pair<int, int>, float> economyFreightBonuses;
+    std::map<std::pair<int, int>, EconomyTradeRelation> economyTradeRelations;
     EconomyRules economyRules;
     std::uint64_t nextEconomyTick = 0;
     void LoadEconomy(const std::string& root, const std::string& file);
     void EconomyTick(WorldSimulation& world);
+    void EvaluateEconomyTradeRelations(WorldSimulation& world);
+    const Memory* LatestEconomyTradeReport(int source, int buyer, int& observer) const;
+    bool TickEconomyTradeReview(int index, float dt, WorldSimulation& world,
+                                const RandomLevelMap& map);
+    void FinishEconomyTradeReview(EconomyTradeRelation& relation);
+    const EconomyTradeRelation* EconomyTradeRestriction(int source, int destination) const;
+    void ChangeEconomyTradeTrust(int source, int destination, float amount);
     float EconomyAvailable(int region, int good, const WorldSimulation& world) const;
+    float EconomyExportableStock(int region, int good, const WorldSimulation& world) const;
     bool ChangeEconomyStock(int region, int good, float amount, WorldSimulation& world,
                             const std::string& actor, std::uint64_t cause);
     float EconomyWorkScore(int npc, int place, const WorldSimulation& world) const;
@@ -598,7 +614,10 @@ class WorldSociety
     bool KnownWorkplace(int npc, int place) const;
     void SetPlanStage(int npc, PlanStage stage, const std::string& reason);
     void FinishGoal(int npc, bool success, const std::string& reason);
-    int EconomyRepresentative(int region, int except, std::uint64_t order = 0) const;
+    int EconomyRepresentative(int region, int except, std::uint64_t order = 0,
+                              bool localDelegate = false) const;
+    bool CanRepresentEconomy(int index, int region, int except, std::uint64_t order,
+                             bool localDelegate) const;
     bool EconomicService(int npc, float dt, const RandomLevelMap& map);
     bool EconomicContact(int npc, const EconomyOrder& order, const RandomLevelMap& map) const;
     bool EconomyParticipantBusy(int npc, std::uint64_t except = 0) const;

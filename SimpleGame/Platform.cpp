@@ -8,6 +8,7 @@
 #if defined(_WIN32)
 #include <Windows.h>
 #include <Psapi.h>
+#include <shellapi.h>
 #elif defined(__APPLE__)
 #include <mach/mach.h>
 #include <mach-o/dyld.h>
@@ -17,6 +18,13 @@
 #include <sys/resource.h>
 #include <sys/types.h>
 #include <unistd.h>
+#endif
+
+#if !defined(_WIN32)
+#include <cerrno>
+#include <spawn.h>
+#include <sys/wait.h>
+extern char** environ;
 #endif
 
 #include <chrono>
@@ -64,6 +72,39 @@ std::filesystem::path ExecutablePath()
 std::filesystem::path ExecutableDirectory()
 {
     return ExecutablePath().parent_path();
+}
+
+bool OpenLocalHttpPage(std::uint16_t port)
+{
+#if defined(_WIN32)
+    const auto url = L"http://127.0.0.1:" + std::to_wstring(port) + L"/";
+    const auto result = ShellExecuteW(nullptr, L"open", url.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    return reinterpret_cast<INT_PTR>(result) > 32;
+#else
+    auto url = "http://127.0.0.1:" + std::to_string(port) + "/";
+#if defined(__APPLE__)
+    char opener[] = "open";
+#else
+    char opener[] = "xdg-open";
+#endif
+    char* args[] = {opener, url.data(), nullptr};
+    pid_t child = 0;
+    if (posix_spawnp(&child, opener, nullptr, nullptr, args, environ) != 0)
+    {
+        return false;
+    }
+    std::thread(
+        [child]
+        {
+            pid_t result;
+            do
+            {
+                result = waitpid(child, nullptr, 0);
+            } while (result < 0 && errno == EINTR);
+        })
+        .detach();
+    return true;
+#endif
 }
 
 std::uint64_t ProcessId()

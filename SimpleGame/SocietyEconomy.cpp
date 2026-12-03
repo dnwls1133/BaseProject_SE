@@ -83,11 +83,10 @@ void WorldSociety::LoadEconomy(const std::string& root, const std::string& file)
                     target = row.Number(1, 80);
                 }
             }
-            else if (command == "freight_bonus")
+            else if (command == "freight_bonus" || command == "trade_relation")
             {
                 const int source = RegionIndex(row.Word());
                 const int destination = RegionIndex(row.Word());
-                const float bonus = row.Number(0, 5);
                 const bool hasRoute = std::any_of(
                     tradeRoutes.begin(), tradeRoutes.end(),
                     [&](const auto& route)
@@ -96,10 +95,27 @@ void WorldSociety::LoadEconomy(const std::string& root, const std::string& file)
                                places[route.second].region == destination;
                     });
                 Require(source >= 0 && destination >= 0 && source != destination && hasRoute,
-                        "freight bonus requires an authored trade route");
-                const bool inserted =
-                    economyFreightBonuses.emplace(std::make_pair(source, destination), bonus).second;
-                Require(inserted, "duplicate freight bonus for trade route");
+                        "trade rule requires an authored trade route");
+                const auto route = std::make_pair(source, destination);
+                if (command == "freight_bonus")
+                {
+                    const float bonus = row.Number(0, 5);
+                    Require(economyFreightBonuses.emplace(route, bonus).second,
+                            "duplicate freight bonus for trade route");
+                }
+                else
+                {
+                    EconomyTradeRelation relation;
+                    relation.trust = row.Number(-100, 100);
+                    relation.restrictTrust = row.Number(-100, 95);
+                    relation.restrictInfection = row.Number(.01f, 1);
+                    relation.reopenInfection = row.Number(0, relation.restrictInfection);
+                    Require(relation.reopenInfection < relation.restrictInfection,
+                            "trade reopening requires a lower infection threshold");
+                    relation.holdMinutes = row.Integer(12, 1440);
+                    Require(economyTradeRelations.emplace(route, relation).second,
+                            "duplicate relationship for trade route");
+                }
             }
             else if (command == "recipe")
             {
@@ -162,6 +178,19 @@ float WorldSociety::EconomyAvailable(int region, int good, const WorldSimulation
         }
     }
     return std::max(0.f, stock);
+}
+
+float WorldSociety::EconomyExportableStock(int region, int good,
+                                          const WorldSimulation& world) const
+{
+    const bool producer = std::any_of(economyRecipes.begin(), economyRecipes.end(),
+                                      [&](const EconomyRecipe& recipe)
+                                      {
+                                          return places[recipe.place].region == region &&
+                                                 recipe.product == good;
+                                      });
+    const float reserve = economyRegions[region].target[good] * (producer ? .6f : 1.f);
+    return std::max(0.f, EconomyAvailable(region, good, world) - reserve);
 }
 
 bool WorldSociety::ChangeEconomyStock(int region, int good, float amount, WorldSimulation& world,
@@ -331,19 +360,18 @@ bool WorldSociety::BuyEconomyFood(int npc, WorldSimulation& world)
     return true;
 }
 
-int WorldSociety::EconomyCargoKind(int npc) const
+const EconomyOrder* WorldSociety::ActiveEconomyOrder(int npc) const
 {
-    if (HasEconomy())
+    if (!HasEconomy() || !economyWorkers[npc].order)
     {
-        for (const auto& order : economyOrders)
-        {
-            if (order.id == economyWorkers[npc].order)
-            {
-                return order.good;
-            }
-        }
+        return nullptr;
     }
-    return 0;
+    const auto found = std::find_if(economyOrders.begin(), economyOrders.end(),
+                                    [&](const EconomyOrder& order)
+                                    {
+                                        return order.id == economyWorkers[npc].order;
+                                    });
+    return found == economyOrders.end() ? nullptr : &*found;
 }
 
 float WorldSociety::EconomyProgress(int place) const

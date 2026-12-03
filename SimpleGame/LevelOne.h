@@ -115,6 +115,11 @@ class LevelOne
             return type.windup;
         }
 
+        float AttackRadius() const
+        {
+            return type.slamRadius > 0 ? type.slamRadius : type.range;
+        }
+
       protected:
         void OnUpdate(float dt) override
         {
@@ -170,6 +175,8 @@ class LevelOne
         PropDefinition type;
         std::vector<MeshCache3D::PlacedPart> placedParts;
         float scale = 1, facing = 1;
+        Color light = Color(0, 0, 0, 0);
+        std::string title, note;
 
       protected:
         void OnRender(Renderer& r, ActorPass pass) const override
@@ -232,7 +239,7 @@ class LevelOne
     std::uint64_t monitorSequence = 0;
     void PublishMonitoring(float dt);
     void DrawAttackEffect(Renderer& renderer, Vec3 position, float yaw, float progress, float reach,
-                          Color color);
+                          Color color, float halfAngle = 1.05f);
     void UpdateCitizen(Citizen& citizen, float dt);
     std::vector<Point> wildernessSpawns;
     std::uint32_t populationRandomState = 1;
@@ -253,6 +260,7 @@ class LevelOne
     void DrawCitizen(Renderer& renderer, const Citizen& citizen, ActorPass pass);
     int CitizenModel(const WorldSociety::Npc& npc) const;
     void DrawSocietyUI(Renderer& renderer);
+    std::vector<std::string> TradeJournal() const;
     bool SocietyKey(unsigned char key);
     void CreateCitizens();
     bool SaveWorld(bool manual);
@@ -299,9 +307,11 @@ class LevelOne
     bool UpdateCitizenWildlife(WorldSociety::Npc& npc, float dt);
     bool EnemyTarget(const Enemy& enemy, Point& point) const;
     void SelectEnemyTarget(Enemy& enemy);
+    void ResolveEnemyStrike(Enemy& enemy, int kind, int index, Point target);
 
     void Interact();
     const Prop* FindShrine() const;
+    bool CanRead(const Prop& prop, float distance) const;
     void Notify(const std::string& text);
     void DrawUI(Renderer& renderer);
     void DrawMinimap(Renderer& renderer);

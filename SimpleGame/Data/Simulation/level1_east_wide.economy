@@ -31,6 +31,13 @@ recipe salt_crossing_farm 0 2 0.3 4 10 .8
 # Compensation for the round trip on the longer archive crossing.
 freight_bonus salt_crossing drowned_archive 1.8
 freight_bonus drowned_archive salt_crossing 1.8
+# source destination initial-trust restrict-trust restrict-infection reopen-infection hold-minutes
+trade_relation north_sluice drowned_archive 30 5 .20 .09 36
+trade_relation drowned_archive north_sluice 30 5 .30 .12 36
+trade_relation salt_crossing drowned_archive 26 5 .34 .14 36
+trade_relation drowned_archive salt_crossing 26 5 .34 .14 36
+trade_relation north_sluice salt_crossing 40 8 .37 .16 36
+trade_relation salt_crossing north_sluice 40 8 .37 .16 36
 market glass_marsh glass_marsh_warehouse glass_marsh_market glass_marsh_clinic 95 7 34 10 10
 recipe glass_marsh_clinic 1 0 1 4 10 .8
 market black_bridge black_bridge_warehouse black_bridge_market black_bridge_clinic 95 7 34 10 10

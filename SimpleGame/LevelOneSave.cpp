@@ -95,9 +95,19 @@ bool LevelOne::SaveWorld(bool manual)
             file.close();
             ContentData::Require(!file.fail(), "cannot close temporary save");
         }
-        if (autosaveAllowed && std::filesystem::exists(path))
+        if (std::filesystem::exists(path))
         {
-            const std::filesystem::path backup(path.string() + ".bak");
+            const std::string backupPath = path.string() + ".bak";
+            std::filesystem::path backup(backupPath);
+            if (!autosaveAllowed)
+            {
+                // Preserve a save that failed to load separately from rotating backups.
+                int suffix = 1;
+                do
+                {
+                    backup = backupPath + "." + std::to_string(suffix++);
+                } while (std::filesystem::exists(backup));
+            }
             std::string error;
             ContentData::Require(Platform::CopyFilePortable(path, backup, error),
                                  "cannot back up previous save: " + error);

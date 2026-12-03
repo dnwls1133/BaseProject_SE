@@ -60,8 +60,11 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
             {
                 layer = stone ? stoneLayer : (region.style == 5 ? contaminationLayer : soilLayer);
             }
-            const Color tint = layer < 0 ? c : Color(.65f + 1.2f * c.r, .65f + 1.2f * c.g,
-                                                     .65f + 1.2f * c.b);
+            // Lift stone approach tiles while retaining each district's floor palette.
+            const float textureBase = tile == 4 ? .76f : tile == 1 ? .71f : .65f;
+            const Color tint = layer < 0 ? c
+                                        : Color(textureBase + 1.2f * c.r, textureBase + 1.2f * c.g,
+                                                textureBase + 1.2f * c.b);
             const auto p = [](float x, float z)
             {
                 return Vec3{x, Height(x, z), z};

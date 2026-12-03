@@ -191,6 +191,52 @@ void LevelOne::SelectEnemyTarget(Enemy& e)
     }
 }
 
+void LevelOne::ResolveEnemyStrike(Enemy& e, int kind, int index, Point target)
+{
+    if (std::hypot(target.x - e.attackX, target.y - e.attackY) > e.AttackRadius() ||
+        !map.Visible(e.x, e.y, target.x, target.y))
+    {
+        return;
+    }
+    if (kind == 1)
+    {
+        if (hurtTime > 0 || stats.health <= 0)
+        {
+            return;
+        }
+        const int damage = std::max(1, e.type.attack - stats.Defense());
+        stats.health = std::max(0, stats.health - damage);
+        hurtTime = stats.rules.invulnerability;
+        SpawnNumber(player.x, player.y, .8f, "-" + std::to_string(damage), false);
+    }
+    else
+    {
+        const std::string source = "monster_" + std::to_string(&e - enemies.data());
+        if (kind == 2)
+        {
+            society.WildlifeDamage(source, index, float(e.type.attack), simulation);
+        }
+        else
+        {
+            society.ObserveBroodConflict({e.x, e.y}, map, {player.x, player.y});
+            auto& victim = enemies[index];
+            const std::string victimId = "monster_" + std::to_string(index);
+            const int before = victim.health;
+            victim.health = std::max(0, before - std::max(1, e.type.attack - victim.type.defense));
+            victim.flash = .18f;
+            society.WildlifeRecord(source, victimId, "먹이 영역을 둘러싼 군집 충돌 · 체력 " +
+                                                       std::to_string(before) + " → " +
+                                                       std::to_string(victim.health));
+            if (victim.health == 0)
+            {
+                Kill(victim, false);
+                society.WildlifeRecord(source, victimId, "군집 충돌로 변이체 사망");
+            }
+        }
+    }
+    Profile::Add(Profile::Metric::WildlifeStrikes);
+}
+
 void LevelOne::UpdateEnemy(Enemy& e, float dt)
 {
     PROFILE_SCOPE(Enemies);
@@ -234,42 +280,38 @@ void LevelOne::UpdateEnemy(Enemy& e, float dt)
         e.windup = std::max(0.f, e.windup - dt);
         if (e.windup == 0)
         {
-            if (valid && std::hypot(target.x - e.attackX, target.y - e.attackY) < e.type.range &&
-                std::hypot(target.x - e.x, target.y - e.y) < e.type.range + .4f &&
-                map.Visible(e.x, e.y, target.x, target.y))
+            if (e.type.slamRadius > 0)
             {
-                Profile::Add(Profile::Metric::WildlifeStrikes);
-                const std::string source = "monster_" + std::to_string(&e - enemies.data());
-                if (e.targetKind == 1 && hurtTime <= 0)
+                if (player.IsActive())
                 {
-                    const int damage = std::max(1, e.type.attack - stats.Defense());
-                    stats.health = std::max(0, stats.health - damage);
-                    hurtTime = stats.rules.invulnerability;
-                    SpawnNumber(player.x, player.y, .8f, "-" + std::to_string(damage), false);
+                    ResolveEnemyStrike(e, 1, -1, {player.x, player.y});
                 }
-                else if (e.targetKind == 2)
+                for (const auto& candidate : EcologyNearby(e.attackX, e.attackY))
                 {
-                    society.WildlifeDamage(source, e.targetIndex, float(e.type.attack), simulation);
-                }
-                else if (e.targetKind == 3)
-                {
-                    society.ObserveBroodConflict({e.x, e.y}, map, {player.x, player.y});
-                    auto& victim = enemies[e.targetIndex];
-                    const int before = victim.health;
-                    victim.health = std::max(
-                        0, victim.health - std::max(1, e.type.attack - victim.type.defense));
-                    victim.flash = .18f;
-                    society.WildlifeRecord(source, "monster_" + std::to_string(e.targetIndex),
-                                           "먹이 영역을 둘러싼 군집 충돌 · 체력 " +
-                                               std::to_string(before) + " → " +
-                                               std::to_string(victim.health));
-                    if (!victim.health)
+                    const auto [kind, index] = candidate;
+                    if (kind == 2)
                     {
-                        Kill(victim, false);
-                        society.WildlifeRecord(source, "monster_" + std::to_string(e.targetIndex),
-                                               "군집 충돌로 변이체 사망");
+                        const auto& npc = society.Npcs()[index];
+                        if (npc.Alive() && society.WildlifeAffinity(npc.faction, e.type.id) < 0)
+                        {
+                            ResolveEnemyStrike(e, kind, index, {npc.x, npc.y});
+                        }
+                    }
+                    else
+                    {
+                        const auto& other = enemies[index];
+                        if (&other != &e && !other.dead && other.IsActive() &&
+                            std::find(e.type.rivals.begin(), e.type.rivals.end(), other.type.id) !=
+                                e.type.rivals.end())
+                        {
+                            ResolveEnemyStrike(e, kind, index, {other.x, other.y});
+                        }
                     }
                 }
+            }
+            else if (valid)
+            {
+                ResolveEnemyStrike(e, e.targetKind, e.targetIndex, target);
             }
             e.cooldown = e.type.cooldown;
             e.strikeTime = .24f;
@@ -279,8 +321,10 @@ void LevelOne::UpdateEnemy(Enemy& e, float dt)
     if (valid && std::hypot(target.x - e.x, target.y - e.y) < e.type.range - .1f &&
         e.cooldown <= 0 && map.Visible(e.x, e.y, target.x, target.y))
     {
-        e.attackX = target.x;
-        e.attackY = target.y;
+        e.yaw = std::atan2(e.x - target.x, e.y - target.y);
+        const float offset = e.type.slamRadius > 0 ? 0 : .5f;
+        e.attackX = e.x + (target.x - e.x) * offset;
+        e.attackY = e.y + (target.y - e.y) * offset;
         e.windup = e.WindupDuration();
         return;
     }
@@ -376,7 +420,11 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
         return false;
     }
     n.target = -1;
-    if (n.health < 30 || n.traits[0] < .5f)
+    const auto& workers = society.EconomyWorkers();
+    const auto npcIndex = static_cast<std::size_t>(&n - society.Npcs().data());
+    const bool onTradeDuty = (npcIndex < workers.size() && workers[npcIndex].order != 0) ||
+                             society.IsEconomyTradeEnvoy(static_cast<int>(npcIndex));
+    if ((onTradeDuty && n.combatClass == 0) || n.health < 30 || n.traits[0] < .5f)
     {
         n.action = WorldSociety::Action::Flee;
         n.windup = 0;

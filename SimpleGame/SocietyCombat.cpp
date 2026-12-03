@@ -510,6 +510,10 @@ void WorldSociety::TickActor(std::size_t index, float dt, WorldSimulation& world
     if (HasLife() && npc.action != Action::Combat && npc.action != Action::Raid &&
         npc.action != Action::Flee && npc.action != Action::Escort && !CampaignOrder(int(index)))
     {
+        if (TickEconomyTradeReview(int(index), dt, world, map))
+        {
+            return;
+        }
         if (EconomicService(int(index), dt, map))
         {
             return;

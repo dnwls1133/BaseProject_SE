@@ -13,7 +13,16 @@ void WorldSociety::CancelEconomyOrder(EconomyOrder& order, WorldSimulation& worl
     {
         return;
     }
-    economyRegions[order.destination].coins += order.escrow;
+    const int previousStage = order.stage;
+    const float refund = order.escrow;
+    auto& buyer = economyRegions[order.destination];
+    if (refund > 0)
+    {
+        const float before = buyer.coins;
+        buyer.coins += refund;
+        Record("economy_escrow_refunded", regions[order.source].id, regions[order.destination].id,
+               std::to_string(before), std::to_string(buyer.coins), reason, order.id);
+    }
     order.escrow = 0;
     order.outcome = reason;
     const bool alive = order.carrier >= 0 && npcs[order.carrier].Alive();
@@ -31,9 +40,13 @@ void WorldSociety::CancelEconomyOrder(EconomyOrder& order, WorldSimulation& worl
         life.plan.waitingSeconds = 0;
         life.until = order.deadline;
         life.reason = "거래 중단 · 화물을 출발 창고로 실제 반송";
-        npcs[order.carrier].pathCell = -1;
-        Record("economy_return", npcs[order.carrier].id, regions[order.source].id, "delivery",
-               "return", reason, order.id);
+        auto& carrier = npcs[order.carrier];
+        carrier.destination = order.source;
+        carrier.path.clear();
+        carrier.waypoint = 0;
+        carrier.pathCell = -1;
+        Record("economy_return", npcs[order.carrier].id, regions[order.source].id, "2", "3", reason,
+               order.id);
         return;
     }
     if (order.carrier >= 0)
@@ -58,7 +71,7 @@ void WorldSociety::CancelEconomyOrder(EconomyOrder& order, WorldSimulation& worl
     }
     order.stage = 5;
     Record("economy_order_cancelled", regions[order.source].id, regions[order.destination].id,
-           "pending", "cancelled", reason, order.id);
+           std::to_string(previousStage), "5", reason, order.id);
     (void)world;
 }
 
@@ -69,15 +82,40 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
         return;
     }
     PROFILE_SCOPE(EconomyDecision);
+    const bool marketTick = minute >= nextEconomyTick;
+    if (marketTick)
+    {
+        nextEconomyTick = minute + economyRules.period;
+        EvaluateEconomyTradeRelations(world);
+    }
     for (auto& order : economyOrders)
     {
         if (order.stage >= 4)
         {
             continue;
         }
-        const int seller = regions[order.source].owner, buyer = regions[order.destination].owner;
-        const bool closed = seller < 0 || buyer < 0 || diplomacy[seller][buyer] < rules.hostility ||
-                            diplomacy[buyer][seller] < rules.hostility;
+        if (order.stage != 3 && !EconomyTradeAllowed(order.source, order.destination))
+        {
+            const auto* restriction = EconomyTradeRestriction(order.source, order.destination);
+            order.relationEvent = restriction ? restriction->changeId : 0;
+            const std::string reason = restriction ? restriction->reason
+                                                   : "교역 상대와 교전 또는 통제 상실로 계약 중단";
+            CancelEconomyOrder(order, world, reason);
+            continue;
+        }
+        if (order.stage == 0 && IsEconomyTradeEnvoy(order.receiver))
+        {
+            const int replacement = EconomyRepresentative(order.destination, order.receiver);
+            if (replacement < 0)
+            {
+                CancelEconomyOrder(order, world, "현지 구매 담당자가 재검에 파견되어 대체 인력 대기");
+                continue;
+            }
+            Record("economy_order_receiver_changed", npcs[replacement].id,
+                   regions[order.destination].id, npcs[order.receiver].id, npcs[replacement].id,
+                   "파견된 구매 담당자의 주문을 현지 담당자가 인수", order.id);
+            order.receiver = replacement;
+        }
         const bool lostPartner =
             order.stage != 3 &&
             (order.receiver < 0 || !npcs[order.receiver].Alive() ||
@@ -86,22 +124,28 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
                                                     lives[order.carrier].plan.waitingSeconds >
                                                         planningRules.handoffSeconds);
         if (lostPartner || blocked || (order.carrier >= 0 && !npcs[order.carrier].Alive()) ||
-            minute >= order.deadline || (order.stage != 3 && closed))
+            minute >= order.deadline)
         {
+            if (order.stage == 1 && order.carrier >= 0)
+            {
+                const auto& carrier = lives[order.carrier];
+                if (carrier.slot >= 0 && carrier.plan.waitingSeconds > planningRules.handoffSeconds)
+                {
+                    ChangeEconomyTradeTrust(order.source, order.destination, -12);
+                }
+            }
             CancelEconomyOrder(order, world,
                                lostPartner ? "거래 담당자 사망 또는 부재"
                                : blocked   ? "이동 또는 현장 인계 대기 한도 초과"
-                               : closed    ? "교역 상대와 교전하여 계약 중단"
                                : order.carrier >= 0 && !npcs[order.carrier].Alive()
                                    ? "운송자 사망으로 화물 손실"
                                    : "운송 기한 경과");
         }
     }
-    if (minute < nextEconomyTick)
+    if (!marketTick)
     {
         return;
     }
-    nextEconomyTick = minute + economyRules.period;
     // Bound completed history while retaining every live contract.
     if (economyOrders.size() > 48)
     {
@@ -123,18 +167,6 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
                 std::clamp(1 + (market.target[good] - stock) / market.target[good], .5f, 2.5f);
         }
     }
-    auto exportable = [&](int region, int good)
-    {
-        const bool producer =
-            std::any_of(economyRecipes.begin(), economyRecipes.end(),
-                        [&](const EconomyRecipe& recipe)
-                        {
-                            return places[recipe.place].region == region && recipe.product == good;
-                        });
-        // Consumers keep their target stock; producers retain a smaller emergency reserve.
-        return std::max(0.f, EconomyAvailable(region, good, world) -
-                                 economyRegions[region].target[good] * (producer ? .6f : 1.f));
-    };
     // Buyers publish concrete deficits on authored trade routes. Merchants receive notices
     // after a distance delay and still need to visit the supplier and customer in person.
     for (std::size_t buyer = 0; buyer < economyRegions.size(); ++buyer)
@@ -152,7 +184,7 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
                                    [&](const EconomyOrder& order)
                                    {
                                        return order.destination == int(buyer) &&
-                                              order.good == good && order.stage < 4;
+                                              order.good == good && order.stage < 3;
                                    }))
             {
                 continue;
@@ -166,13 +198,11 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
                 {
                     continue;
                 }
-                const int a = regions[seller].owner, b = regions[buyer].owner;
-                if (a < 0 || b < 0 || diplomacy[a][b] < rules.hostility ||
-                    diplomacy[b][a] < rules.hostility)
+                if (!EconomyTradeAllowed(seller, int(buyer)))
                 {
                     continue;
                 }
-                const float spare = exportable(seller, good);
+                const float spare = EconomyExportableStock(seller, good, world);
                 const float distance = std::hypot(regions[seller].x - regions[buyer].x,
                                                   regions[seller].y - regions[buyer].y);
                 const float score = spare - distance * .02f;
@@ -196,7 +226,8 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
             order.source = source;
             order.destination = int(buyer);
             order.good = good;
-            order.units = std::min({economyRules.batch, deficit, exportable(source, good)});
+            order.units =
+                std::min({economyRules.batch, deficit, EconomyExportableStock(source, good, world)});
             order.unitPrice =
                 (economyRegions[source].price[good] + economyRegions[buyer].price[good]) * .5f;
             const float distance = std::hypot(regions[source].x - regions[buyer].x,
@@ -213,10 +244,28 @@ void WorldSociety::EconomyTick(WorldSimulation& world)
             }
             order.available = minute + std::uint64_t(distance / 4);
             order.deadline = minute + economyRules.lifetime;
+            for (auto previous = economyOrders.rbegin(); previous != economyOrders.rend();
+                 ++previous)
+            {
+                if (previous->destination != int(buyer) || previous->good != good ||
+                    previous->source == source || (previous->stage != 3 && previous->stage != 5) ||
+                    !previous->relationEvent)
+                {
+                    continue;
+                }
+                const auto* restriction = EconomyTradeRestriction(previous->source, int(buyer));
+                if (restriction && restriction->changeId == previous->relationEvent)
+                {
+                    order.relationEvent = previous->relationEvent;
+                    order.replacesOrder = previous->id;
+                    break;
+                }
+            }
             order.id = Record("economy_order_posted", npcs[requester].id, regions[source].id,
                               "shortage", "units=" + std::to_string(order.units),
                               std::string(EconomyGoodName(good)) +
-                                  " 구매 주문 · 창고 수령과 시장 납품 필요");
+                                  " 구매 주문 · 창고 수령과 시장 납품 필요",
+                              order.replacesOrder);
             economyOrders.push_back(order);
         }
     }
@@ -254,7 +303,8 @@ bool WorldSociety::PlanEconomyOrder(int index, WorldSimulation& world, const Ran
             continue;
         }
         ++local;
-        if (order.stage != 0 || minute < order.available || minute >= order.deadline)
+        if (order.stage != 0 || minute < order.available || minute >= order.deadline ||
+            !EconomyTradeAllowed(order.source, order.destination))
         {
             continue;
         }
@@ -283,18 +333,7 @@ bool WorldSociety::PlanEconomyOrder(int index, WorldSimulation& world, const Ran
         const int owner = regions[order.destination].owner;
         if (owner < 0 || diplomacy[npc.faction][owner] < rules.hostility ||
             diplomacy[owner][npc.faction] < rules.hostility || LifeSlot(index, source) < 0 ||
-            EconomyAvailable(order.source, order.good, world) < order.units)
-        {
-            continue;
-        }
-        const bool producer = std::any_of(economyRecipes.begin(), economyRecipes.end(),
-                                          [&](const EconomyRecipe& recipe)
-                                          {
-                                              return places[recipe.place].region == order.source &&
-                                                     recipe.product == order.good;
-                                          });
-        if (EconomyAvailable(order.source, order.good, world) - order.units <
-            economyRegions[order.source].target[order.good] * (producer ? .6f : 1.f))
+            EconomyExportableStock(order.source, order.good, world) < order.units)
         {
             continue;
         }
@@ -361,7 +400,9 @@ bool WorldSociety::PlanEconomyOrder(int index, WorldSimulation& world, const Ran
         return false;
     }
     choice->supplier = supplier;
-    economyRegions[choice->destination].coins -= payment;
+    auto& buyerMarket = economyRegions[choice->destination];
+    const float coinsBefore = buyerMarket.coins;
+    buyerMarket.coins -= payment;
     choice->escrow = payment;
     choice->carrier = index;
     choice->stage = 1;
@@ -386,6 +427,9 @@ bool WorldSociety::PlanEconomyOrder(int index, WorldSimulation& world, const Ran
     npc.destination = choice->source;
     Record("economy_contract_reserved", npc.id, regions[choice->destination].id, "posted",
            "escrow=" + std::to_string(payment), life.reason, choice->id);
+    Record("economy_escrow_held", npc.id, regions[choice->destination].id,
+           std::to_string(coinsBefore), std::to_string(buyerMarket.coins), "주문 대금 예치",
+           choice->id);
     return true;
 }
 
@@ -408,8 +452,19 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
     }
     auto& order = *found;
     auto& life = lives[index];
+    if (order.stage != 3 && !EconomyTradeAllowed(order.source, order.destination))
+    {
+        life.progress = 0;
+        return true;
+    }
     if (order.stage != 3 && !EconomicContact(index, order, map))
     {
+        if (life.plan.waitingSeconds == 0)
+        {
+            Record("economy_handoff_wait", npcs[index].id, places[life.place].id,
+                   order.stage == 1 ? "warehouse" : "market", "waiting",
+                   "시설에 도착했으며 현장 담당자와의 인계를 기다림", order.id);
+        }
         life.progress = 0;
         life.plan.waitingSeconds += dt;
         const int partner = order.stage == 1 ? order.supplier : order.receiver;
@@ -419,7 +474,8 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
         return true;
     }
     life.plan.waitingSeconds = 0;
-    SetPlanStage(index, PlanStage::Working, "거래 당사자와 현장에서 화물 인계");
+    SetPlanStage(index, PlanStage::Working,
+                 order.stage == 3 ? "출발 창고에서 반송 화물 정리" : "거래 당사자와 현장에서 화물 인계");
     if (life.progress < 3)
     {
         return true;
@@ -433,6 +489,10 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
             return true;
         }
         Relate(index, order.supplier, 2, 0, "직접 만나 예약된 화물을 인수", order.id);
+        if (npcs[index].region == order.source)
+        {
+            Observe(index, world);
+        }
         life.cargo = order.units;
         ++life.plan.steps;
         order.stage = 2;
@@ -460,8 +520,17 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
     if (order.stage == 2)
     {
         const float goodsPayment = order.escrow - order.freight;
-        economyRegions[order.source].coins += goodsPayment;
-        economyWorkers[index].coins += order.freight;
+        auto& seller = economyRegions[order.source];
+        auto& carrier = economyWorkers[index];
+        const float sellerBefore = seller.coins;
+        const float carrierBefore = carrier.coins;
+        seller.coins += goodsPayment;
+        carrier.coins += order.freight;
+        Record("economy_seller_paid", regions[order.destination].id, regions[order.source].id,
+               std::to_string(sellerBefore), std::to_string(seller.coins), "판매 대금 정산",
+               order.id);
+        Record("economy_carrier_paid", regions[order.destination].id, npcs[index].id,
+               std::to_string(carrierBefore), std::to_string(carrier.coins), "운송료 정산", order.id);
         economyRegions[order.source].exported[order.good] += life.cargo;
         economyRegions[order.destination].imported[order.good] += life.cargo;
         const int a = regions[order.source].owner, b = regions[order.destination].owner;
@@ -473,6 +542,11 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
         regions[order.destination].unrest = std::max(0.f, regions[order.destination].unrest - .02f);
         Relate(index, order.receiver, 5, -1, "현장에서 화물을 인계하고 대금을 받음", order.id);
         Relate(order.receiver, index, 6, -1, "운송 약속을 이행함", order.id);
+        ChangeEconomyTradeTrust(order.source, order.destination, 4);
+        if (NewsContact(index, order.receiver, map))
+        {
+            Send(index, order.receiver, 0, order.source, world, order.id);
+        }
         order.stage = 4;
         order.outcome = "현장 납품 완료 · 판매 대금과 운송료 정산";
         Profile::Add(Profile::Metric::EconomyDeliveries);
@@ -482,7 +556,8 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
         order.stage = 5;
         order.outcome = "출발 창고에 화물 반송 완료";
     }
-    Record("economy_delivery", npcs[index].id, regions[destination].id,
+    Record(order.stage == 4 ? "economy_delivery" : "economy_cargo_returned", npcs[index].id,
+           regions[destination].id,
            "cargo=" + std::to_string(life.cargo), "settled=" + std::to_string(order.escrow),
            order.outcome, order.id);
     order.escrow = 0;

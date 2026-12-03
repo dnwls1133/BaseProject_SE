@@ -208,13 +208,15 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
                              faction.color);
         }
         if (npc.Alive() &&
-            (society.StoryCargo(static_cast<int>(citizen.index)) > 0 || pose.activity == 2 ||
+            (society.StoryCargo(static_cast<int>(citizen.index)) > 0 ||
              (society.HasLife() && society.LifeStates()[citizen.index].cargo > 0)))
         {
-            const int good = society.EconomyCargoKind(int(citizen.index));
-            const Color cargoColor = good == 1   ? Color(.62f, .18f, .23f)
-                                     : good == 2 ? Color(.32f, .40f, .44f)
-                                                 : Color(.57f, .43f, .22f);
+            const auto* order = society.ActiveEconomyOrder(int(citizen.index));
+            const int good = order ? order->good : 0;
+            const Color goods[] = {Color(.57f, .43f, .22f), Color(.62f, .18f, .23f),
+                                   Color(.32f, .40f, .44f)};
+            const Color cargoColor = order && order->stage == 3 ? Color(.86f, .57f, .25f)
+                                                                : goods[good];
             meshCache3D.Draw(r, meshCache3D.Find("ResourceCrate"),
                              {npc.x - std::sin(npc.yaw) * .45f, position.y + .75f,
                               npc.y - std::cos(npc.yaw) * .45f},
@@ -227,6 +229,30 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         const bool selected = int(citizen.index) == talkingNpc;
         const bool fighting = npc.action == WorldSociety::Action::Combat || npc.wildTarget >= 0;
         const bool focused = int(citizen.index) == focusedNpc && talkingNpc < 0 && !journalOpen;
+        if (distance < 6 && talkingNpc < 0 && !journalOpen && !paused && !statPanel)
+        {
+            if (const auto* order = society.ActiveEconomyOrder(int(citizen.index)))
+            {
+                const auto& life = society.LifeStates()[citizen.index];
+                const bool waiting = life.plan.stage == WorldSociety::PlanStage::Waiting;
+                const bool working = life.plan.stage == WorldSociety::PlanStage::Working;
+                const char* stage = "화물 반송";
+                if (order->stage == 2)
+                {
+                    stage = waiting ? "시장 인계 대기" : working ? "시장에 납품 중" : "화물 운송";
+                }
+                else if (order->stage == 1)
+                {
+                    stage = waiting ? "창고 인계 대기" : working ? "창고에서 적재 중" : "창고로 이동";
+                }
+                const std::string label =
+                    std::string(stage) + " · " + WorldSociety::EconomyGoodName(order->good);
+                const float width = r.TextWidth(label, 14);
+                r.Rect(p.x - width * .5f - 6, p.y + 33, width + 12, 24,
+                       Color(.035f, .04f, .045f, .93f));
+                r.Text(p.x - width * .5f, p.y + 50, label, Color(.94f, .82f, .54f), 14);
+            }
+        }
         if (distance > 12 || (!selected && !focused && !fighting))
         {
             return;
@@ -298,7 +324,7 @@ bool LevelOne::SocietyKey(unsigned char key)
     }
     if (journalOpen)
     {
-        if (key >= '1' && key <= '7')
+        if (key >= '1' && key <= '8')
         {
             journalTab = key - '1';
             journalPage = 0;
@@ -486,9 +512,10 @@ void LevelOne::DrawSocietyUI(Renderer& r)
                gold, 16);
         return;
     }
-    r.Text(x + 22, y + 35, "[1] 세력 [2] 주민 [3] 요청 [4] 기록 [5] 서사 [6] 인물 [7] 생활", gold,
-           18);
-    auto lines = WrapJournal(r, society.Journal(journalTab), width - 48);
+    const std::string tabs = "[1] 세력 [2] 주민 [3] 요청 [4] 기록 [5] 서사 [6] 인물 [7] 생활 [8] 교역";
+    r.WrappedText(x + 22, y + 35, width - 44, tabs, gold, 16);
+    auto lines = WrapJournal(r, journalTab == 7 ? TradeJournal() : society.Journal(journalTab),
+                             width - 48);
     const int perPage = std::max(1, int((height - 112) / 28));
     const int pages = std::max(1, (int(lines.size()) + perPage - 1) / perPage);
     journalPage = std::clamp(journalPage, 0, pages - 1);
@@ -500,6 +527,86 @@ void LevelOne::DrawSocietyUI(Renderer& r)
            "[ / ] " + std::to_string(journalPage + 1) + " / " + std::to_string(pages) +
                " · H 요청 보류/재개 · J 닫기",
            gold, 17);
+}
+
+std::vector<std::string> LevelOne::TradeJournal() const
+{
+    const auto& routes = society.EconomyTradeRelations();
+    const auto& regions = society.Regions();
+    const auto& npcs = society.Npcs();
+    const auto& orders = society.EconomyOrders();
+    std::vector<std::string> lines;
+    if (routes.empty())
+    {
+        return {"방향별 반입 협정을 쓰는 거점이 없습니다."};
+    }
+
+    lines.emplace_back("교역 현황 · 공급처 → 구매처 · M 전체 지도의 주황 표시는 제한된 구매 거점");
+    for (const auto& [route, relation] : routes)
+    {
+        const auto [source, buyer] = route;
+        const bool open = society.EconomyTradeAllowed(source, buyer);
+        lines.push_back(regions[source].name + " → " + regions[buyer].name +
+                        (open ? " · 허용" : " · 제한"));
+        if (relation.restricted)
+        {
+            const auto& review = relation.review;
+            lines.push_back("원인 · " + relation.reason);
+            if (review.envoy >= 0)
+            {
+                lines.push_back("다음 행동 · " + npcs[review.envoy].name +
+                                (review.observedAt > 0 ? " 귀환 보고" : " 공급처 현장 재검"));
+            }
+            else
+            {
+                lines.emplace_back("다음 행동 · 대체 공급 또는 반입 재검 대기");
+            }
+        }
+        else if (!open)
+        {
+            lines.emplace_back("교전 또는 거점 통제 상실 · 안전 회복 대기");
+        }
+        else if (relation.changeId > 0)
+        {
+            lines.push_back(relation.reason);
+        }
+
+        const auto matchesRoute = [&](const EconomyOrder& order)
+        {
+            return order.source == source && order.destination == buyer;
+        };
+        auto latest = std::find_if(orders.rbegin(), orders.rend(),
+                                   [&](const EconomyOrder& order)
+                                   {
+                                       return matchesRoute(order) && order.stage < 4;
+                                   });
+        if (latest == orders.rend())
+        {
+            latest = std::find_if(orders.rbegin(), orders.rend(), matchesRoute);
+        }
+        if (latest != orders.rend())
+        {
+            const char* stages[] = {"수락 대기", "창고 인수", "시장 납품", "출발 창고 반송",
+                                    "납품 완료", "종료"};
+            std::string line = "주문 #" + std::to_string(latest->id) + " · " +
+                               WorldSociety::EconomyGoodName(latest->good) + " · " +
+                               stages[latest->stage];
+            if (latest->carrier >= 0)
+            {
+                line += " · " + npcs[latest->carrier].name;
+            }
+            lines.push_back(line);
+            if (!latest->outcome.empty())
+            {
+                lines.push_back(latest->outcome);
+            }
+        }
+        else if (open)
+        {
+            lines.emplace_back("다음 행동 · 재고 부족 시 주문 게시");
+        }
+    }
+    return lines;
 }
 
 void LevelOne::DrawActivityPlace(Renderer& r, const ActivityPlace& actor, ActorPass pass)

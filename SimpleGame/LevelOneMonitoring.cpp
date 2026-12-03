@@ -395,18 +395,53 @@ void LevelOne::PublishMonitoring(float dt)
             out << ',';
         }
         comma = true;
+        const bool activeCarrier = order.stage >= 1 && order.stage <= 3 && order.carrier >= 0 &&
+                                   society.EconomyWorkers()[order.carrier].order == order.id;
+        const auto* life = activeCarrier ? &society.LifeStates()[order.carrier] : nullptr;
         out << "{\"id\":" << order.id
             << ",\"source\":" << JsonString(society.Regions()[order.source].id)
             << ",\"destination\":" << JsonString(society.Regions()[order.destination].id)
             << ",\"good\":" << JsonString(WorldSociety::EconomyGoodName(order.good))
             << ",\"units\":" << order.units << ",\"stage\":" << order.stage
             << ",\"escrow\":" << order.escrow << ",\"freight\":" << order.freight
+            << ",\"relation_event_id\":" << order.relationEvent
+            << ",\"replaces_order_id\":" << order.replacesOrder
+            << ",\"in_transit_units\":" << (life ? life->cargo : 0)
+            << ",\"waiting_seconds\":" << (life ? life->plan.waitingSeconds : 0)
+            << ",\"handoff_progress_seconds\":" << (life ? life->progress : 0)
+            << ",\"handoff_site\":"
+            << (life && life->place >= 0 ? JsonString(society.LifePlaces()[life->place].id)
+                                         : "null")
             << ",\"carrier\":" << (order.carrier < 0 ? "null" : JsonString(npcs[order.carrier].id))
             << ",\"supplier\":"
             << (order.supplier < 0 ? "null" : JsonString(npcs[order.supplier].id))
             << ",\"receiver\":"
             << (order.receiver < 0 ? "null" : JsonString(npcs[order.receiver].id))
             << ",\"outcome\":" << JsonString(order.outcome) << '}';
+    }
+    out << "],\"trade_relations\":[";
+    comma = false;
+    for (const auto& [route, relation] : society.EconomyTradeRelations())
+    {
+        if (comma)
+        {
+            out << ',';
+        }
+        comma = true;
+        const auto& review = relation.review;
+        out << "{\"source\":" << JsonString(society.Regions()[route.first].id)
+            << ",\"destination\":" << JsonString(society.Regions()[route.second].id)
+            << ",\"trust\":" << relation.trust
+            << ",\"restricted\":" << (relation.restricted ? "true" : "false")
+            << ",\"trade_allowed\":"
+            << (society.EconomyTradeAllowed(route.first, route.second) ? "true" : "false")
+            << ",\"changed_at\":" << relation.changedAt << ",\"change_id\":" << relation.changeId
+            << ",\"reason\":" << JsonString(relation.reason)
+            << ",\"review_stage\":"
+            << JsonString(review.envoy < 0 ? "idle" : review.observedAt > 0 ? "returning" : "outbound")
+            << ",\"envoy\":"
+            << (review.envoy < 0 ? "null" : JsonString(npcs[review.envoy].id))
+            << ",\"review_event_id\":" << review.eventId << '}';
     }
     out << "]},\"events\":[";
     comma = false;

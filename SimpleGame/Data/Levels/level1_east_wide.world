@@ -267,7 +267,8 @@ place supply_barrel 294.5 69.5 .85 1
 place fence 298.5 74.5 1 1
 place fence 301.5 74.5 1 1
 place wall 305.5 73.5 .9 -1
-place brazier 276.5 58.5 .85 1
+lamp brazier 276.5 58.5 .85 1 1.65 .62 .23
+lamp brazier 294.5 63.5 .8 1 1.4 .56 .20
 place pillar 278.5 73.5 1.05 1
 place ration_board 302.5 72.5 .95 1
 place brazier 309.5 79.5 .9 1
@@ -283,7 +284,9 @@ place ledger_table 265.5 150.5 .8 1
 place wall 285.5 149.5 1 1
 place pillar 288.5 144.5 .9 -1
 place debris 286.5 152.5 1 1
-place brazier 277.5 131.5 .9 1
+lamp brazier 277.5 131.5 .9 1 .24 .95 1.45
+lamp brazier 266.5 139.5 .8 -1 .18 .68 1.15
+lore ledger_table 267.5 146.5 .8 1 "물에 젖은 진료 기록" "약을 끊자 맥박이 멎다시피 했다. 한 방울을 더 먹이니 숨이 돌아왔다. 환자는 그때부터 죽은 동생의 목소리로 노래했다."
 place arch 267.5 120.5 1.15 1
 place marsh_reeds 270.5 116.5 1.1 -1
 place wall 355.5 159.5 1 -1
@@ -313,7 +316,9 @@ place supply_crate 480.5 254.5 1 -1
 place fence 461.5 228.5 1 1
 place fence 464.5 230.5 1 -1
 place supply_barrel 466.5 232.5 .9 1
-place brazier 465.5 226.5 .85 1
+lamp brazier 465.5 226.5 .85 1 1.35 .76 .25
+place cart 481.5 244.5 .9 -1
+lore ledger_table 478.5 248.5 .85 1 "검문촌 반입 장부" "기록도시의 환자 스물셋을 위한 약병. 봉인은 온전했다. 출발할 때 둘이던 짐꾼은 검문소에 셋이 도착했다."
 scatter dead_tree 502 214 28 20 27 5
 scatter marsh_reeds 435 283 25 18 30 3
 scatter meadow_grass 510 275 22 18 26 4
@@ -394,6 +399,7 @@ place cart 367.5 150.5 .9 -1
 place supply_barrel 365.5 154.5 .8 1
 place shrine 366.5 155.5 .85 1
 place corpse 369.5 156.5 .85 -1
+lore debris 370.5 155.5 .9 1 "폐염분 쉼터의 찢긴 검문표" "수문촌 인장이 찍힌 우회 허가서. 뒷면의 필체가 다르다. 다음 초소에서도 사람 수부터 세어라."
 
 # Optional routes and landmarks beyond the settlement roads.
 patch 2 400 120 32 17

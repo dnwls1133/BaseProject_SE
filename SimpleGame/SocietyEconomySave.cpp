@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iomanip>
 #include <ostream>
+#include <set>
 
 void WorldSociety::WriteEconomy(std::ostream& out) const
 {
@@ -33,6 +34,23 @@ void WorldSociety::WriteEconomy(std::ostream& out) const
             << w.nextJob << ' ' << w.nextWork << ' '
             << std::quoted(w.lastWork < 0 ? "-" : places[w.lastWork].id) << '\n';
     }
+    for (const auto& [route, relation] : economyTradeRelations)
+    {
+        out << "econ_trade_relation " << std::quoted(regions[route.first].id) << ' '
+            << std::quoted(regions[route.second].id) << ' ' << relation.trust << ' '
+            << (relation.restricted ? 1 : 0) << ' ' << relation.changedAt << ' '
+            << relation.changeId << ' ' << std::quoted(relation.reason) << '\n';
+        const auto& review = relation.review;
+        if (review.envoy >= 0 || review.retryAt > 0)
+        {
+            out << "econ_trade_review " << std::quoted(regions[route.first].id) << ' '
+                << std::quoted(regions[route.second].id) << ' '
+                << std::quoted(review.envoy < 0 ? "-" : npcs[review.envoy].id) << ' '
+                << review.requestedGoods << ' ' << review.offeredGood << ' ' << review.deadline
+                << ' ' << review.observedAt << ' ' << review.eventId << ' ' << review.retryAt
+                << ' ' << review.observedFood << ' ' << review.observedInfection << '\n';
+        }
+    }
     for (const auto& o : economyOrders)
     {
         if (o.stage >= 4)
@@ -45,6 +63,12 @@ void WorldSociety::WriteEconomy(std::ostream& out) const
             << o.stage << ' ' << o.units << ' ' << o.unitPrice << ' ' << o.freight << ' '
             << o.escrow << ' ' << std::quoted(o.supplier < 0 ? "-" : npcs[o.supplier].id) << ' '
             << std::quoted(npcs[o.receiver].id) << '\n';
+        if (o.relationEvent || o.replacesOrder || !o.outcome.empty())
+        {
+            out << "econ_order_context " << o.id << ' ' << o.relationEvent << ' '
+                << o.replacesOrder << ' ' << std::quoted(o.outcome.empty() ? "-" : o.outcome)
+                << '\n';
+        }
     }
 }
 
@@ -108,6 +132,38 @@ bool WorldSociety::ReadEconomy(const std::string& command, ContentData::Row& row
         }
         Require(site == "-" || w.lastWork >= 0, "unknown economy workplace");
     }
+    else if (command == "econ_trade_relation" || command == "econ_trade_review")
+    {
+        const int source = RegionIndex(row.Word());
+        const int destination = RegionIndex(row.Word());
+        const auto found = economyTradeRelations.find({source, destination});
+        Require(found != economyTradeRelations.end(), "unknown saved trade relation");
+        unique(std::to_string(source) + ":" + std::to_string(destination));
+        auto& relation = found->second;
+        if (command == "econ_trade_relation")
+        {
+            relation.trust = row.Number(-100, 100);
+            relation.restricted = row.Integer(0, 1) != 0;
+            relation.changedAt = row.Unsigned();
+            relation.changeId = row.Unsigned();
+            relation.reason = row.Word();
+        }
+        else
+        {
+            auto& review = relation.review;
+            const std::string envoy = row.Word();
+            review.envoy = NpcIndex(envoy);
+            Require(envoy == "-" || review.envoy >= 0, "unknown trade review envoy");
+            review.requestedGoods = row.Integer(0, 7);
+            review.offeredGood = row.Integer(-1, 2);
+            review.deadline = row.Unsigned();
+            review.observedAt = row.Unsigned();
+            review.eventId = row.Unsigned();
+            review.retryAt = row.Unsigned();
+            review.observedFood = row.Number(0, 1);
+            review.observedInfection = row.Number(0, 1);
+        }
+    }
     else if (command == "econ_order")
     {
         Require(economyOrders.size() < 64, "too many economy orders");
@@ -137,6 +193,24 @@ bool WorldSociety::ReadEconomy(const std::string& command, ContentData::Row& row
                      (o.supplier >= 0 && o.carrier != o.receiver && o.carrier != o.supplier)),
                 "invalid trade participants");
         economyOrders.push_back(o);
+    }
+    else if (command == "econ_order_context")
+    {
+        const auto id = row.Unsigned();
+        unique(std::to_string(id));
+        const auto found = std::find_if(economyOrders.begin(), economyOrders.end(),
+                                        [id](const EconomyOrder& order)
+                                        {
+                                            return order.id == id;
+                                        });
+        Require(found != economyOrders.end(), "unknown economy order context");
+        found->relationEvent = row.Unsigned();
+        found->replacesOrder = row.Unsigned();
+        found->outcome = row.Word();
+        if (found->outcome == "-")
+        {
+            found->outcome.clear();
+        }
     }
     else
     {
@@ -168,10 +242,42 @@ void WorldSociety::FinishEconomyRestore()
                                      }) == 1,
                 "worker contract reference mismatch");
     }
+    std::set<int> reviewEnvoys, reviewBuyers;
+    for (const auto& [route, relation] : economyTradeRelations)
+    {
+        const std::string id = std::to_string(route.first) + ":" + std::to_string(route.second);
+        Require(restoreSeen.count("econ_trade_relation:" + id) != 0,
+                "missing trade relation state");
+        Require(relation.changedAt <= minute && relation.changeId < serial &&
+                    (relation.changeId > 0 || (!relation.restricted && relation.changedAt == 0)),
+                "invalid trade relation timeline");
+        const auto& review = relation.review;
+        if (review.envoy < 0)
+        {
+            Require(review.requestedGoods == 0 && review.offeredGood == -1 &&
+                        review.deadline == 0 && review.observedAt == 0 && review.eventId == 0,
+                    "inactive trade review has active data");
+            continue;
+        }
+        Require(relation.restricted && reviewEnvoys.insert(review.envoy).second &&
+                    reviewBuyers.insert(route.second).second &&
+                    npcs[review.envoy].home == route.second &&
+                    !economyWorkers[review.envoy].order && !lives[review.envoy].agreement,
+                "invalid trade review assignment");
+        Require(review.requestedGoods > 0 && review.eventId > relation.changeId &&
+                    review.eventId < serial && review.deadline > relation.changedAt &&
+                    review.observedAt <= minute && review.observedAt <= review.deadline &&
+                    (review.observedAt == 0 || review.observedAt >= relation.changedAt) &&
+                    (review.offeredGood < 0 ||
+                     (review.observedAt > 0 && (review.requestedGoods & (1 << review.offeredGood)))),
+                "invalid trade review evidence");
+    }
     for (const auto& o : economyOrders)
     {
         Require(o.id > 0 && o.id < serial && o.deadline >= o.available,
                 "invalid economy order timeline");
+        Require(o.relationEvent < serial && o.relationEvent != o.id && o.replacesOrder < o.id,
+                "invalid economy order context");
         const float expected = o.stage == 1 || o.stage == 2 ? o.units * o.unitPrice + o.freight : 0;
         Require(std::abs(expected - o.escrow) < .02f, "economy escrow mismatch");
         if (o.stage == 0)

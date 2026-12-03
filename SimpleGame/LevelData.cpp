@@ -180,7 +180,7 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                 road.radius = row.Integer(1, 4);
                 loaded.roads.push_back(road);
             }
-            else if (command == "place")
+            else if (command == "place" || command == "lamp" || command == "lore")
             {
                 PropPlacement prop;
                 prop.id = row.Word();
@@ -189,6 +189,16 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                 prop.scale = row.Number(.5f, 1.3f);
                 prop.facing = static_cast<float>(row.Integer(-1, 1));
                 Require(prop.facing != 0, "facing must be -1 or 1");
+                if (command == "lamp")
+                {
+                    prop.light = ReadColor(row);
+                }
+                if (command == "lore")
+                {
+                    prop.title = row.Word();
+                    prop.note = row.Word();
+                    Require(!prop.title.empty() && !prop.note.empty(), "empty lore record");
+                }
                 loaded.placements.push_back(prop);
             }
             else if (command == "scatter")
@@ -224,6 +234,19 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
     ContentData::Load(ContentData::Path(root, enemyFile),
                       [&](const std::string& command, Row& row)
                       {
+                          if (command == "slam")
+                          {
+                              const auto id = row.Word();
+                              auto enemy = std::find_if(loaded.enemies.begin(), loaded.enemies.end(),
+                                                        [&](const auto& entry)
+                                                        {
+                                                            return entry.id == id;
+                                                        });
+                              Require(enemy != loaded.enemies.end(), "unknown slam enemy: " + id);
+                              Require(enemy->slamRadius == 0, "duplicate slam: " + id);
+                              enemy->slamRadius = row.Number(enemy->range, 4);
+                              return;
+                          }
                           if (command == "rival")
                           {
                               const std::string a = row.Word(), b = row.Word();

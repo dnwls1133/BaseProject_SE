@@ -20,6 +20,7 @@ struct EnemyDefinition
     ModelId model = ModelId::Infected;
     int health = 48, attack = 13, defense = 1, experience = 28;
     float speed = 1.65f, windup = .7f, cooldown = 1.25f, range = 1.45f;
+    float slamRadius = 0;
     float gait = 4.5f, shadow = 76, barHeight = 108;
     int aggro = 11;
     std::vector<std::string> rivals;
@@ -60,6 +61,8 @@ struct PropPlacement
 {
     std::string id;
     float x = 0, y = 0, scale = 1, facing = 1;
+    Color light = Color(0, 0, 0, 0);
+    std::string title, note;
 };
 
 struct PropScatter

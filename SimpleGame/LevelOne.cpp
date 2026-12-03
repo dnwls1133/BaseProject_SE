@@ -18,6 +18,8 @@ constexpr float MinimapPadding = 12;
 constexpr float MinimapHeaderHeight = 32;
 constexpr float MinimapWidth = MinimapSize + MinimapPadding * 2;
 constexpr float MinimapHeight = MinimapHeaderHeight + MinimapSize + 30;
+constexpr float PlayerAttackAlignment = .15f;
+constexpr float LoreReadDistance = 2.4f;
 
 std::string PositionLabel(int x, int y)
 {
@@ -284,6 +286,9 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
         auto& prop = props.back();
         prop.scale = placement.scale;
         prop.facing = placement.facing;
+        prop.light = placement.light;
+        prop.title = placement.title;
+        prop.note = placement.note;
         prop.mesh3D = meshCache3D.PropModel(prop.type.id, int(prop.model));
         prop.placedParts =
             meshCache3D.Place(prop.mesh3D, {prop.x, Terrain3D::Height(prop.x, prop.y), prop.y},
@@ -297,6 +302,10 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
         if (type.ground)
         {
             prop.SetRenderPasses(ActorPassBit(ActorPass::Ground));
+        }
+        if (!prop.note.empty())
+        {
+            prop.SetRenderPasses(prop.RenderPasses() | ActorPassBit(ActorPass::Overlay));
         }
     }
     CreateCitizens();
@@ -474,7 +483,8 @@ void LevelOne::Attack()
             const float distance = std::hypot(dx, dy);
             const float alignment =
                 distance > .01f ? (dx * attackAimX + dy * attackAimY) / distance : 1;
-            if (npc.Alive() && distance <= stats.rules.attackRange && alignment >= .15f &&
+            if (npc.Alive() && distance <= stats.rules.attackRange &&
+                alignment >= PlayerAttackAlignment &&
                 map.Visible(player.x, player.y, npc.x, npc.y))
             {
                 society.PlayerAttack(static_cast<int>(i), stats.Attack(), simulation);
@@ -491,7 +501,7 @@ void LevelOne::Attack()
         float dx = enemy.x - player.x, dy = enemy.y - player.y;
         float distance = std::hypot(dx, dy);
         float alignment = distance > .01f ? (dx * attackAimX + dy * attackAimY) / distance : 1;
-        if (distance <= stats.rules.attackRange && alignment >= .15f &&
+        if (distance <= stats.rules.attackRange && alignment >= PlayerAttackAlignment &&
             map.Visible(player.x, player.y, enemy.x, enemy.y))
         {
             int damage = std::max(1, stats.Attack() - enemy.type.defense);
@@ -539,6 +549,27 @@ void LevelOne::Interact()
         }
         return;
     }
+    const Prop* record = nullptr;
+    float recordDistance = LoreReadDistance;
+    for (const auto& prop : props)
+    {
+        if (prop.note.empty())
+        {
+            continue;
+        }
+        const float distance = std::hypot(player.x - prop.x, player.y - prop.y);
+        if (distance <= recordDistance && CanRead(prop, distance))
+        {
+            record = &prop;
+            recordDistance = distance;
+        }
+    }
+    if (record)
+    {
+        Notify(record->title + " · " + record->note);
+        noticeTime = 12;
+        return;
+    }
     const Prop* shrine = FindShrine();
     if (shrine && std::hypot(player.x - shrine->x, player.y - shrine->y) <= 3)
     {
@@ -555,6 +586,18 @@ void LevelOne::Interact()
             Notify("제단에서 체력을 회복했습니다. [R] 새 사냥터 생성");
         }
     }
+}
+
+bool LevelOne::CanRead(const Prop& prop, float distance) const
+{
+    if (distance > LoreReadDistance)
+    {
+        return false;
+    }
+    // A blocking table is read from its walkable edge.
+    const float inset = prop.type.blocking && distance > 0 ? std::min(1.f, .8f / distance) : 0;
+    return map.Visible(player.x, player.y, prop.x + (player.x - prop.x) * inset,
+                       prop.y + (player.y - prop.y) * inset);
 }
 
 const LevelOne::Prop* LevelOne::FindShrine() const
@@ -807,12 +850,12 @@ void LevelOne::DrawPlayer(Renderer& r, ActorPass pass)
     {
         DrawAttackEffect(r, {player.x, Terrain3D::Height(player.x, player.y), player.y},
                          std::atan2(-attackAimX, -attackAimY), pose.attack, stats.rules.attackRange,
-                         Color(.9f, .64f, .35f));
+                         Color(.9f, .64f, .35f), std::acos(PlayerAttackAlignment));
     }
 }
 
 void LevelOne::DrawAttackEffect(Renderer& r, Vec3 position, float yaw, float progress, float reach,
-                                Color color)
+                                Color color, float halfAngle)
 {
     // A short swept ribbon shares the instance batch; it is not a separate draw call.
     if (progress < .38f || progress > .83f)
@@ -827,10 +870,10 @@ void LevelOne::DrawAttackEffect(Renderer& r, Vec3 position, float yaw, float pro
         {
             continue;
         }
-        const float angle = yaw + 3.14159f - 1.05f + t * 2.1f;
-        const Vec3 point{position.x + std::sin(angle) * reach * .72f,
+        const float angle = yaw + 3.14159f - halfAngle + t * 2 * halfAngle;
+        const Vec3 point{position.x + std::sin(angle) * reach,
                          position.y + 1.05f + std::sin(t * 3.14159f) * .23f,
-                         position.z + std::cos(angle) * reach * .72f};
+                         position.z + std::cos(angle) * reach};
         const float fade = (1 - i / 10.f) * std::min(1.f, (.83f - progress) * 8);
         r.Submit3D(0,
                    Mat4::Translation(point) * Mat4::Rotation({0, 1, 0}, angle) *
@@ -858,9 +901,7 @@ void LevelOne::DrawEnemy(Renderer& r, const Enemy& enemy, ActorPass pass)
         pose.attack = enemy.windup > 0 ? .15f + .35f * (1 - enemy.windup / enemy.WindupDuration())
                       : enemy.strikeTime > 0 ? 1 - .5f * enemy.strikeTime / .24f
                                              : 0;
-        const float yaw = enemy.windup > 0
-                              ? std::atan2(enemy.x - enemy.attackX, enemy.y - enemy.attackY)
-                              : enemy.yaw;
+        const float yaw = enemy.yaw;
         meshCache3D.Draw(r, static_cast<int>(enemy.type.model),
                          {enemy.x, Terrain3D::Height(enemy.x, enemy.y), enemy.y}, yaw,
                          enemy.type.model == ModelId::Brute ? 1.25f : 1, pose);
@@ -879,17 +920,26 @@ void LevelOne::DrawEnemy(Renderer& r, const Enemy& enemy, ActorPass pass)
                            Color(.75f, .16f, .12f), Material::SoftLight);
             }
         }
-        if (enemy.windup > 0 && !enemy.dead)
+        const bool slam = enemy.type.slamRadius > 0;
+        if (!enemy.dead && (enemy.windup > 0 || (slam && enemy.strikeTime > 0)))
         {
-            for (int i = 0; i < 40; ++i)
+            const bool striking = enemy.windup <= 0;
+            const float intensity = striking ? enemy.strikeTime / .24f
+                                             : 1 - .55f * enemy.windup / enemy.WindupDuration();
+            const Color tint = slam ? Color(1.3f * intensity, .36f * intensity, .09f)
+                                    : Color(.95f * intensity, .11f * intensity, .055f);
+            const float radius = enemy.AttackRadius();
+            constexpr int segments = 24;
+            for (int i = 0; i < segments; ++i)
             {
-                float a = i * 6.2831853f / 40;
-                float x = enemy.attackX + std::cos(a) * enemy.type.range,
-                      z = enemy.attackY + std::sin(a) * enemy.type.range;
-                r.Submit3D(1,
+                const float angle = i * 6.2831853f / segments;
+                const float x = enemy.attackX + std::cos(angle) * radius;
+                const float z = enemy.attackY + std::sin(angle) * radius;
+                r.Submit3D(0,
                            Mat4::Translation({x, Terrain3D::Height(x, z) + .07f, z}) *
-                               Mat4::Scale({.10f, .04f, .10f}),
-                           Color(.9f, .08f, .035f), Material::SoftLight);
+                               Mat4::Rotation({0, 1, 0}, -angle) *
+                               Mat4::Scale({.08f, .05f, radius * .25f}),
+                           tint, Material::SoftLight);
             }
         }
     }
@@ -908,6 +958,19 @@ void LevelOne::DrawEnemy(Renderer& r, const Enemy& enemy, ActorPass pass)
 
 void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
 {
+    if (pass == ActorPass::Overlay)
+    {
+        if (!journalOpen && talkingNpc < 0 && !paused && !statPanel && stats.health > 0 &&
+            CanRead(prop, std::hypot(player.x - prop.x, player.y - prop.y)))
+        {
+            const Point p = Project(prop.x, prop.y, 70, r);
+            const std::string label = "[E] " + prop.title;
+            const float width = r.TextWidth(label, 16);
+            r.Panel(p.x - width * .5f - 8, p.y - 22, width + 16, 26);
+            r.Text(p.x - width * .5f, p.y - 4, label, Color(.94f, .83f, .60f), 16);
+        }
+        return;
+    }
     if (pass != ActorPass::World && pass != ActorPass::Ground)
     {
         return;
@@ -930,10 +993,10 @@ void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
         meshCache3D.Draw(r, prop.mesh3D, {prop.x, Terrain3D::Height(prop.x, prop.y), prop.y},
                          prop.facing < 0 ? 3.14159f : 0, prop.scale, pose, tint);
     }
-    if (prop.type.role == "brazier" || prop.type.role == "shrine")
+    if (prop.light.a > 0 || prop.type.role == "brazier" || prop.type.role == "shrine")
     {
         r.Light3D({prop.x, Terrain3D::Height(prop.x, prop.y) + 1.8f, prop.y},
-                  Color(1.5f, .45f, .12f));
+                  prop.light.a > 0 ? prop.light : Color(1.5f, .45f, .12f));
     }
     if (prop.type.role == "fungal")
     {
@@ -1001,7 +1064,7 @@ void LevelOne::DrawUI(Renderer& r)
                "시 · J 주민과 세력 기록",
            muted, 17);
     r.Panel(18, r.Height() - 96.f, r.Width() - 36.f, 78);
-    r.Text(32, r.Height() - 67.f, "WASD 이동 · Space 공격 · E 획득 · F 대화 · Q 회복 · Tab 능력치",
+    r.Text(32, r.Height() - 67.f, "WASD 이동 · Space 공격 · E 상호작용 · F 대화 · Q 회복 · Tab 능력치",
            ink, 18);
     r.Text(32, r.Height() - 37.f,
            "회복약 " + std::to_string(stats.potions) + " · 파편 " +
@@ -1136,11 +1199,22 @@ void LevelOne::DrawMinimap(Renderer& r)
     };
     if (minimapOverviewShown)
     {
+        const auto& routes = society.EconomyTradeRelations();
+        const auto& regions = society.Regions();
         for (const auto& district : map.districts)
         {
             if (district.villageRadius > 0)
             {
-                dot(district.x + .5f, district.y + .5f, 2.5f, ink);
+                const bool restricted = std::any_of(routes.begin(), routes.end(),
+                                                    [&](const auto& entry)
+                                                    {
+                                                        const auto [source, buyer] = entry.first;
+                                                        return regions[buyer].id == district.id &&
+                                                               !society.EconomyTradeAllowed(source,
+                                                                                            buyer);
+                                                    });
+                dot(district.x + .5f, district.y + .5f, 2.5f,
+                    restricted ? Color(1.f, .44f, .16f) : ink);
             }
         }
     }
@@ -1233,14 +1307,6 @@ void LevelOne::UpdatePlayer(float dt)
     PROFILE_SCOPE(Player);
     hurtTime = std::max(0.f, hurtTime - dt);
     attackCooldown = std::max(0.f, attackCooldown - dt);
-    if (keys[' '] && attackCooldown <= 0)
-    {
-        attackTime = stats.rules.attackDuration;
-        attackCooldown = stats.rules.attackCooldown;
-        attackResolved = false;
-        attackAimX = aimX;
-        attackAimY = aimY;
-    }
     float sx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0);
     float sy = (keys['s'] ? 1.f : 0) - (keys['w'] ? 1.f : 0);
     float dx = sx + 2 * sy, dy = -sx + 2 * sy, length = std::hypot(dx, dy);
@@ -1253,6 +1319,17 @@ void LevelOne::UpdatePlayer(float dt)
         {
             facing = sx > 0 ? 1.f : -1.f;
         }
+    }
+    if (keys[' '] && attackCooldown <= 0)
+    {
+        attackTime = stats.rules.attackDuration;
+        attackCooldown = stats.rules.attackCooldown;
+        attackResolved = false;
+        attackAimX = aimX;
+        attackAimY = aimY;
+    }
+    if (length > 0)
+    {
         float speed = attackTime > 0 ? stats.rules.attackMoveSpeed : stats.rules.moveSpeed;
         Move(player.x, player.y, aimX * speed * dt, aimY * speed * dt);
     }
@@ -1316,6 +1393,13 @@ void LevelOne::BuildScene()
         const float scale = enemy.type.model == ModelId::Brute ? 1.25f : 1.f;
         enemy.bounds3DMin = minimum * scale;
         enemy.bounds3DMax = maximum * scale;
+        const float effectExtent = enemy.AttackRadius() + (enemy.type.slamRadius > 0
+                                                                ? 0
+                                                                : enemy.type.range * .5f);
+        enemy.bounds3DMin.x = std::min(enemy.bounds3DMin.x, -effectExtent);
+        enemy.bounds3DMin.z = std::min(enemy.bounds3DMin.z, -effectExtent);
+        enemy.bounds3DMax.x = std::max(enemy.bounds3DMax.x, effectExtent);
+        enemy.bounds3DMax.z = std::max(enemy.bounds3DMax.z, effectExtent);
         scene.Attach(enemy, characters);
     }
     for (auto& drop : drops)

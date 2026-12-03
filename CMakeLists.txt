@@ -38,7 +38,7 @@ target_include_directories(HolyBloodPrototype PRIVATE
 target_compile_definitions(HolyBloodPrototype PRIVATE NOMINMAX GLFW_INCLUDE_NONE)
 target_link_libraries(HolyBloodPrototype PRIVATE glfw glew OpenGL::GL)
 if(WIN32)
-    target_link_libraries(HolyBloodPrototype PRIVATE psapi)
+    target_link_libraries(HolyBloodPrototype PRIVATE psapi ws2_32 shell32)
 endif()
 
 if(MSVC)
@@ -53,6 +53,7 @@ add_custom_target(CopyGameContent
     COMMAND ${CMAKE_COMMAND}
             "-DSOURCE_DATA=${CMAKE_CURRENT_SOURCE_DIR}/SimpleGame/Data"
             "-DOUTPUT_DATA=$<TARGET_FILE_DIR:HolyBloodPrototype>/Data"
+            "-DMONITOR_HTML=${CMAKE_CURRENT_SOURCE_DIR}/tools/world_monitor/monitor.html"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/CopyGameContent.cmake"
     COMMENT "Copying game data and bundled fonts beside the executable"
     VERBATIM
@@ -61,3 +62,4 @@ add_dependencies(HolyBloodPrototype CopyGameContent)
 
 install(TARGETS HolyBloodPrototype RUNTIME DESTINATION .)
 install(DIRECTORY SimpleGame/Data/ DESTINATION Data PATTERN "Cache" EXCLUDE PATTERN "Saves" EXCLUDE)
+install(FILES tools/world_monitor/monitor.html DESTINATION Data/WorldMonitor)

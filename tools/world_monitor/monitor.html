@@ -12,7 +12,20 @@
 <section><h2>모든 NPC</h2><div class="toolbar"><input id="search" placeholder="이름 / ID / 행동 / 이유 검색"><select id="faction"><option value="">모든 세력</option></select><label><input id="alive" type="checkbox"> 생존자만</label><button id="download">현재 JSON 저장</button></div><div class="scroll"><table><thead><tr><th>인물 / 세력</th><th>지역</th><th>HP / 식량</th><th>행동</th><th>허기 / 피로</th><th>명중 / 시도</th><th>실제 누적 피해</th></tr></thead><tbody id="npcs"></tbody></table></div></section>
 <section><h2>마을·지역별 전체 상태</h2><div class="muted">마을 5곳은 [마을]로 표시합니다. 거주민은 소속 마을 기준이며 현지 NPC 수는 현재 위치 기준입니다. 분위기는 식량·건강·치안·위협으로 산출하며 군체는 피복률과 생존을 반영합니다.</div><div class="scroll"><table><thead><tr><th>지역 / 소유 세력</th><th>현지 NPC / 몬스터</th><th>거주민 생존 / 정원</th><th>분위기 / 지수</th><th>위협 / 부상 / 허기</th><th>식량 / 감염</th><th>치안 / 공포 / 불만</th><th>성혈 / 군집</th><th>병원 / 창고 / 방벽</th></tr></thead><tbody id="regions"></tbody></table></div></section>
 <div class="layout"><section><h2>세력과 진행 중 전쟁</h2><div id="factions" class="detail"></div></section><section><h2>최근 세계 사건</h2><div id="events"></div></section></div>
-<section><h2>경제 · 실제 재고와 정산</h2><div class="muted">식량·약품·자재: 현재/목표, 가격, 생산·수입·수출 누계. 운송 중 화물은 창고 재고에서 제외됩니다.</div><div class="scroll"><table><thead><tr><th>지역 / 금고</th><th>식량</th><th>약품</th><th>자재</th></tr></thead><tbody id="economy"></tbody></table></div><h2>구매·운송 계약</h2><div id="orders" class="detail"></div></section>
+<section>
+  <h2>경제 · 실제 재고와 정산</h2>
+  <div class="muted">식량·약품·자재: 현재/목표, 가격, 생산·수입·수출 누계. 운송 중 화물은 창고 재고에서 제외됩니다.</div>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>지역 / 금고</th><th>식량</th><th>약품</th><th>자재</th></tr></thead>
+      <tbody id="economy"></tbody>
+    </table>
+  </div>
+  <h2>마을 간 반입 협정</h2>
+  <div id="trade-relations" class="detail"></div>
+  <h2>구매·운송 계약</h2>
+  <div id="orders" class="detail"></div>
+</section>
 <details><summary>수신한 JSON 원문</summary><pre id="raw"></pre></details>
 <script>
 let state=null,selected='',received=0,mapPoints=[];
@@ -32,10 +45,53 @@ function renderEconomy(){
  for(const r of state.economy?.regions??[]) {
   $('economy').append(row([`${regionName(r.id)} / ${num(r.coins)} 화폐`,...r.goods.map(g=>`${num(g.stock)}/${num(g.target)} · 가격 ${num(g.price)} · 생산 ${num(g.produced)} / 수입 ${num(g.imported)} / 수출 ${num(g.exported)}`)]));
  }
- $('orders').textContent=(state.economy?.orders??[]).map(o=>`#${o.id} ${regionName(o.source)} → ${regionName(o.destination)} · ${o.good} ${num(o.units)} · ${['주문 게시','재고 예약','실제 운송','반송','납품 정산','취소/반환'][o.stage]} · 출고 ${o.supplier??'미정'} / 운송 ${o.carrier??'미정'} / 인수 ${o.receiver??'미정'} · 예치 ${num(o.escrow)} / 운송료 ${num(o.freight)} ${o.outcome}`).join('\n')||'현재 계약 없음';
+ const reviews={ idle:'재검 대기', outbound:'공급처로 이동', returning:'귀환 보고 중' };
+ $('trade-relations').textContent=(state.economy?.trade_relations??[]).map(relation=>{
+  const open=relation.trade_allowed??!relation.restricted;
+  const reason=!open&&!relation.restricted?'교전 또는 거점 통제 상실':relation.reason;
+  const status=open?'허용':'제한';
+  const review=relation.restricted
+   ? ` · ${reviews[relation.review_stage]??'재검 대기'}${relation.envoy?' '+relation.envoy:''}`
+   : '';
+  return `${regionName(relation.source)} → ${regionName(relation.destination)} · ${status} · ${reason}${review} · 사건 #${relation.change_id}`;
+ }).join('\n')||'등록된 반입 협정 없음';
+ const stages=['주문 게시','재고 예약','실제 운송','반송','납품 정산','종료'];
+ $('orders').textContent=(state.economy?.orders??[]).map(order=>{
+  const route=`${regionName(order.source)} → ${regionName(order.destination)}`;
+  const people=`출고 ${order.supplier??'미정'} / 운송 ${order.carrier??'미정'} / 인수 ${order.receiver??'미정'}`;
+  const money=`예치 ${num(order.escrow)} / 운송료 ${num(order.freight)}`;
+  const handoff=order.handoff_site
+   ? ` · ${order.handoff_site} / 화물 ${num(order.in_transit_units)} / 대기 ${num(order.waiting_seconds)}초 / 인계 ${num(order.handoff_progress_seconds)}초`
+   : '';
+  const relation=order.relation_event_id?` · 협정 사건 #${order.relation_event_id}`:'';
+  const replaces=order.replaces_order_id?` · 대체한 주문 #${order.replaces_order_id}`:'';
+  return `#${order.id} ${route} · ${order.good} ${num(order.units)} · ${stages[order.stage]} · ${people} · ${money}${handoff}${relation}${replaces} ${order.outcome}`;
+ }).join('\n')||'현재 계약 없음';
 }
 function render(){renderEconomy();const s=state;$('clock').textContent=`${s.behavior_model==='persistent_goals_v1'?'지속 목표 v1':'이전 행동 시스템 · 실행 파일/빌드 확인 필요'} · 콘텐츠 ${s.content_signature??'미표시'} · 세계 ${Math.floor(s.world_minute/1440)+1}일 ${Math.floor(s.world_minute%1440/60)}:${String(s.world_minute%60).padStart(2,'0')} · 세션 ${s.session_id} / 메시지 ${s.sequence} · ${s.paused?'일시정지':'진행 중'}`;$('counts').replaceChildren();for(const [label,value] of [['마을',s.counts.village_total??0],['생존 NPC',s.counts.npc_alive],['사망 NPC',s.counts.npc_dead],['생존 몬스터',s.counts.monster_alive],['사망 몬스터',s.counts.monster_dead],['활성 세력',s.factions.filter(f=>f.active).length],['진행 중 전쟁',s.campaigns.length]]){const card=element('div',label);card.className='card';card.append(element('strong',value));$('counts').append(card)}const old=$('faction').value;$('faction').replaceChildren();const all=element('option','모든 세력');all.value='';$('faction').append(all);$('legend').replaceChildren();s.factions.forEach((f,i)=>{const o=element('option',f.name);o.value=f.id;$('faction').append(o);const item=element('span',f.name);item.style.setProperty('--c',colors[i%colors.length]);$('legend').append(item)});$('faction').value=old;$('regions').replaceChildren();for(const r of s.regions)$('regions').append(row([`${r.is_village?"[마을] ":"[야외] "}${r.name} · ${factionName(r.owner)}`,`${r.npc_alive} / ${r.monster_alive}`,r.is_village?`${r.resident_alive} / ${r.resident_target}`:"—",r.mood?`${r.mood.label} · ${percent(r.mood.score_ratio)}`:"—",r.mood?`${r.mood.nearby_hostiles} / ${r.mood.wounded_residents} / ${r.mood.hungry_residents}`:"—",`${percent(r.food_ratio)} / ${percent(r.infection_ratio)}`,`${percent(r.security)} / ${percent(r.fear)} / ${percent(r.unrest)}`,`${percent(r.blood)} / ${percent(r.hive)}`,`${num(r.hospital)} / ${num(r.storehouse)} / ${num(r.wall)}`]));$('factions').textContent=s.factions.filter(f=>f.active).map(f=>`${f.name}: 주민 ${f.members_alive} / 보급 ${num(f.supplies_units)} / 지지 ${percent(f.support)}`).join('\n')+'\n\n'+s.campaigns.map(w=>`${factionName(w.attacker)} ↔ ${factionName(w.defender)} · ${regionName(w.region)} · ${['집결','전선 이동','교전','거점 진격','방어군 반격'][w.stage]}`).join('\n');$('events').replaceChildren();for(const e of [...s.events].reverse())$('events').append(element('div',`[${e.minute}분 / #${e.id} ← #${e.cause}] ${e.text}`));$('raw').textContent=JSON.stringify(s,null,2);renderNpcs();renderDetail();renderMap()}
-async function poll(){try{const r=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(3000)});if(!r.ok)throw Error('상태 파일 대기');const data=await r.json();if(data.schema_version!==1)throw Error('지원하지 않는 JSON 버전');state=data;received=Date.now();const age=Math.max(0,received-data.sampled_at_unix_ms);$('connection').textContent=age>5000?`갱신 중단 · ${Math.floor(age/1000)}초 전 상태`:'JSON 연결됨';$('connection').classList.toggle('bad',age>5000);render()}catch(error){$('connection').textContent=`연결 대기 / 실패: ${error.message}`;$('connection').classList.add('bad')}finally{setTimeout(poll,1000)}}
+async function poll(){
+ try{
+  const response=await fetch('/api/state',{cache:'no-store',signal:AbortSignal.timeout(3000)});
+  if(response.status===503){
+   $('connection').textContent='게임의 첫 상태 수신 대기 중';
+   return;
+  }
+  if(!response.ok)throw Error('관측 서버 응답 오류');
+  const data=await response.json();
+  if(data.schema_version!==1)throw Error('지원하지 않는 JSON 버전');
+  state=data;
+  received=Date.now();
+  const age=Math.max(0,received-data.sampled_at_unix_ms);
+  $('connection').textContent=age>5000?`갱신 중단 · ${Math.floor(age/1000)}초 전 상태`:'JSON 연결됨';
+  $('connection').classList.toggle('bad',age>5000);
+  render();
+ }catch(error){
+  $('connection').textContent=state?'갱신 중단 · 마지막으로 받은 상태 표시':`관측 연결 대기 · ${error.message}`;
+  $('connection').classList.add('bad');
+ }finally{
+  setTimeout(poll,1000);
+ }
+}
 $('search').oninput=renderNpcs;$('faction').onchange=renderNpcs;$('alive').onchange=renderNpcs;window.addEventListener('resize',renderMap);$('map').onclick=e=>{const box=$('map').getBoundingClientRect();const p=mapPoints.reduce((best,p)=>Math.hypot(p.x-e.clientX+box.left,p.y-e.clientY+box.top)<(best?.distance??12)?{...p,distance:Math.hypot(p.x-e.clientX+box.left,p.y-e.clientY+box.top)}:best,null);if(p){selected=p.id;renderNpcs();renderDetail();renderMap()}};$('download').onclick=()=>{if(!state)return;const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`world-${state.session_id}-${state.sequence}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};poll();
 </script>
 </html>

@@ -696,16 +696,18 @@ void WorldSociety::LifeTick(std::uint64_t elapsed, WorldSimulation& world,
         }
         l.social = std::min(100.f, l.social + minutes * .10f);
         l.satiation = std::max(0.f, l.satiation - lifeFoodPerDay * minutes * 50 / 1440);
+        const bool reviewingTrade = IsEconomyTradeEnvoy(int(i));
         Point campaignGoal;
         if (l.satiation < planningRules.hunger && n.food >= 1 &&
             (CampaignGoal(int(i), campaignGoal) || (HasEconomy() && economyWorkers[i].order) ||
+             reviewingTrade ||
              (conflictEnabled && n.combatClass > 0 &&
               (n.action == Action::Raid || n.action == Action::Combat))))
         {
             n.food -= 1;
             l.satiation = std::min(100.f, l.satiation + 55);
             Record("campaign_ration", n.id, factions[n.faction].id, "food=1", "consumed",
-                   "출정/운송 중 실제 소지 식량으로 허기 해소");
+                   "출정·운송·파견 중 실제 소지 식량으로 허기 해소");
         }
         if (l.satiation == 0 && minute / 60 != (minute - elapsed) / 60)
         {
@@ -715,7 +717,7 @@ void WorldSociety::LifeTick(std::uint64_t elapsed, WorldSimulation& world,
                 continue;
             }
         }
-        if (l.task != LifeTask::Rest)
+        if (reviewingTrade || l.task != LifeTask::Rest)
         {
             l.fatigue = std::min(100.f, l.fatigue + minutes * .05f);
         }
@@ -731,6 +733,10 @@ void WorldSociety::LifeTick(std::uint64_t elapsed, WorldSimulation& world,
                 l.slot = -1;
                 l.reason = "위협 또는 집단 명령으로 생활 계획 중단";
             }
+            continue;
+        }
+        if (reviewingTrade)
+        {
             continue;
         }
         if ((!HasEconomy() || !economyWorkers[i].order) && !l.agreement && l.cargo == 0 &&
@@ -819,6 +825,10 @@ bool WorldSociety::TickLife(int index, float dt, WorldSimulation& world, const R
     const float distance = std::hypot(n.x - goal.x, n.y - goal.y);
     if (distance > stop)
     {
+        if (HasEconomy() && economyWorkers[index].order)
+        {
+            l.progress = 0;
+        }
         SetPlanStage(index, PlanStage::Moving, l.reason);
         const Point before{n.x, n.y};
         MoveTo(n, goal, dt, map);

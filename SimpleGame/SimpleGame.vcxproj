@@ -252,7 +252,7 @@
     </ClCompile>
     <Link>
       <AdditionalLibraryDirectories>$(ProjectDir)$(IntDir)glfw-build\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
-      <AdditionalDependencies>opengl32.lib;gdi32.lib;glfw3.lib;winmm.lib;psapi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>opengl32.lib;gdi32.lib;glfw3.lib;winmm.lib;psapi.lib;ws2_32.lib;shell32.lib;%(AdditionalDependencies)</AdditionalDependencies>
     </Link>
   </ItemDefinitionGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
@@ -277,6 +277,10 @@
           SkipUnchangedFiles="true" />
     <Copy SourceFiles="$(ProjectDir)Data\world.catalog"
           DestinationFiles="$(TargetDir)Data\world.catalog" />
+    <MakeDir Directories="$(TargetDir)Data\WorldMonitor" />
+    <Copy SourceFiles="$(ProjectDir)..\tools\world_monitor\monitor.html"
+          DestinationFiles="$(TargetDir)Data\WorldMonitor\monitor.html"
+          SkipUnchangedFiles="true" />
   </Target>
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
