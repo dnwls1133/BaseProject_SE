@@ -27,6 +27,7 @@ struct EconomyRecipe
 
 struct EconomyOrder
 {
+    static constexpr float HandoffSeconds = 3;
     std::uint64_t id = 0, available = 0, deadline = 0;
     std::uint64_t relationEvent = 0, replacesOrder = 0;
     int source = -1, destination = -1, good = 0, carrier = -1;

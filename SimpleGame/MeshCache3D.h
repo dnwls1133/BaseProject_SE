@@ -4,12 +4,25 @@
 
 class ResourceLibrary3D;
 
+enum class LocomotionTransition
+{
+    None,
+    StartRun,
+    StopRun,
+    TurnLeft,
+    TurnRight
+};
+
 struct Pose3D
 {
     float phase = 0, movement = 0, attack = 0, collapse = 0, time = 0, flash = 0, speed = 0;
     float distance = -1;
     int attackStyle = 0;
     int activity = 0; // 0 idle, 1 work, 2 carry, 3 treat, 4 converse, 5 sleep.
+    LocomotionTransition transition = LocomotionTransition::None;
+    float transitionPhase = 0;
+    const char* actionClip = nullptr;
+    float actionPhase = 0;
 };
 
 class MeshCache3D
@@ -26,6 +39,7 @@ class MeshCache3D
     void DrawPlaced(Renderer& renderer, const std::vector<PlacedPart>& parts, Color tint) const;
     void Load(const std::string& root);
     int Find(const std::string& name) const;
+    bool HasClip(int model, const std::string& name) const;
     int PropModel(const std::string& id, int fallback) const;
     void Bounds(int id, Vec3& minimum, Vec3& maximum) const;
     void Draw(Renderer& renderer, int id, Vec3 position, float yaw, float scale,

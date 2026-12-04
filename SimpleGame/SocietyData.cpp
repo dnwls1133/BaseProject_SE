@@ -537,7 +537,6 @@ void WorldSociety::ReconcilePositions(const RandomLevelMap& map)
         npc.pathCell = -1;
         npc.waypoint = 0;
     }
-    PrepareConflictTopology(map);
 }
 
 const char* WorldSociety::ActionName(Action value)

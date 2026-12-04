@@ -9,6 +9,7 @@
 | 실행할 레벨 선택 | SimpleGame/Data/world.catalog |
 | 맵 크기·시작점·지형·길·구역·색·배치·적 구성·목표 | SimpleGame/Data/Levels/level1_east_wide.world |
 | 적 이름·모델·체력·공격·방어·경험치·이동/공격 속도 | SimpleGame/Data/enemies.actors |
+| 야생 적 공격 범위·모션·예고와 회복 시간 | SimpleGame/Data/enemies.actors.patterns |
 | 소품 모델·역할·바닥 패스·충돌·가림 처리 | SimpleGame/Data/props.actors |
 | 성장·공격·회복·교환 규칙 | SimpleGame/Data/rpg.rules |
 | 모델 목록·공통 애니메이션 유형 | SimpleGame/Data/models.catalog |
@@ -80,6 +81,7 @@ scatter 소품ID 중심X 중심Y 반경X 반경Y 최대개수 최소간격
 각 파일 첫 주석에 값의 순서를 기록했다. 이름을 인덱스로 참조하지 않고 ID를 사용한다.
 
 - 적: `enemy ID "이름" 모델 체력 공격 방어 경험치 이동속도 준비시간 대기시간 공격범위 보행속도계수 그림자폭 체력바높이 추적거리`
+- 야생 적의 추가 공격은 `enemies`가 가리키는 파일 옆에 `.patterns`를 붙인 경로에서 읽는다. `attack 종ID 공격ID 모양 클립ID 최소시작거리 최대시작거리 범위 폭 피해배율 준비시간 회복시간 대기시간 클립타격지점 RGB`를 사용한다. `cone`의 폭은 라디안 단위 반각, `ring`의 폭은 내부 안전 반경, `line`·`cross`·`fan`의 폭은 타일 단위 반폭이다. `burst`는 대상의 처음 위치를 고정하고 범위 값을 반경으로 사용하며 폭은 0이다. 공격 ID는 진행 중인 공격과 다음 후보를 저장하는 데 사용한다.
 - 소품: `prop ID 모델 역할 바닥표시 충돌 큰장식 그림자폭`. 플래그는 0/1. 역할은 static, shrine, brazier, fungal 중 하나이며 각각 기본 장식·휴식 제단·불꽃/빛·균사 빛을 연결한다. 바닥표시 소품에는 충돌을 설정하지 않는다.
 - 성장: `growth 최대레벨 경험치기본 경험치증가 레벨업포인트 체력기본 레벨체력 생명체력 공격기본 레벨공격 힘공격 방어기본 저항방어 회복량`
 - 전투: `combat 이동속도 공격중속도 공격범위 공격시간 재사용시간 판정시점 무적시간 최소회복약 교환비용 회복약드롭주기`

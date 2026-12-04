@@ -50,7 +50,7 @@ bool LevelOne::SaveWorld(bool manual)
         std::ostringstream out;
         out.imbue(std::locale::classic());
         out << std::setprecision(std::numeric_limits<double>::max_digits10);
-        out << "version 1\nsave_schema 9\nsave_header " << std::quoted(worldFile) << ' '
+        out << "version 1\nsave_schema 12\nsave_header " << std::quoted(worldFile) << ' '
             << society.Signature() << ' ' << map.seed << ' ' << enemies.size() << '\n';
         out << "player_stats " << stats.level << ' ' << stats.experience << ' '
             << stats.totalExperience << ' ' << stats.points << ' ' << stats.strength << ' '
@@ -61,6 +61,30 @@ bool LevelOne::SaveWorld(bool manual)
             << time << ' ' << phase << ' ' << movement << ' ' << facing << ' ' << aimX << ' '
             << aimY << ' ' << attackTime << ' ' << attackCooldown << ' ' << hurtTime << ' '
             << attackAimX << ' ' << attackAimY << ' ' << attackResolved << '\n';
+        out << "player_combo " << attackStep << ' ' << attackChainTime << '\n';
+        if (content.maximumMana > 0)
+        {
+            out << "player_mana " << mana << '\n';
+            out << "skill_loadout " << skillPage << ' ' << wardTime << ' ' << wardReduction
+                << '\n';
+            for (int slot = 0; slot < LevelData::PlayerSkillSlots; ++slot)
+            {
+                if (skillCooldowns[slot] > 0)
+                {
+                    out << "skill_cooldown " << std::quoted(content.playerSkills[slot].id) << ' '
+                        << skillCooldowns[slot] << '\n';
+                }
+            }
+            if (playerCast.slot >= 0)
+            {
+                const auto& cast = playerCast;
+                out << "skill_cast " << std::quoted(content.playerSkills[cast.slot].id) << ' '
+                    << cast.origin.x << ' ' << cast.origin.y << ' ' << cast.target.x << ' '
+                    << cast.target.y << ' ' << cast.direction.x << ' ' << cast.direction.y << ' '
+                    << cast.remaining << ' ' << cast.resolved << ' ' << cast.allowFriendly << ' '
+                    << cast.applications << '\n';
+            }
+        }
         out << "population_random " << populationRandomState << '\n';
         simulation.Write(out);
         society.Write(out);
@@ -72,7 +96,14 @@ bool LevelOne::SaveWorld(bool manual)
                 << e.movement << ' ' << e.facing << ' ' << e.strikeTime << ' ' << e.collapse << ' '
                 << e.targetKind << ' ' << e.targetIndex << ' ' << e.decisionTime << ' ' << e.homeX
                 << ' ' << e.homeY << ' ' << e.route.x << ' ' << e.route.y << ' ' << e.yaw << ' '
-                << e.wilderness << ' ' << e.respawnRemaining << '\n';
+                << e.wilderness << ' ' << e.respawnRemaining;
+            if (!e.type.attacks.empty())
+            {
+                const auto* active = e.Pattern();
+                out << ' ' << std::quoted(active ? active->id : "-") << ' '
+                    << std::quoted(e.nextAttack > 0 ? e.type.attacks[e.nextAttack - 1].id : "-");
+            }
+            out << '\n';
         }
         for (const auto& d : drops)
         {
@@ -169,6 +200,14 @@ bool LevelOne::RestoreWorld(bool automatic)
         std::list<Drop> restoredDrops;
         std::array<float, 15> motion{};
         bool resolved = false;
+        int restoredAttackStep = 0;
+        float restoredAttackChain = 0;
+        float restoredMana = -1;
+        float restoredWardTime = 0, restoredWardReduction = 0;
+        int restoredSkillPage = 0;
+        std::map<std::string, float> restoredCooldowns;
+        std::string restoredSkillId;
+        PlayerSkillCast restoredCast;
         int restoredKills = 0, restoredPickups = 0, restoredExpedition = 0, expectedEnemies = 0;
         std::uint32_t seed = 0, restoredPopulationRandom = 1;
         std::set<std::string> records;
@@ -182,7 +221,7 @@ bool LevelOne::RestoreWorld(bool automatic)
                 if (command == "save_schema")
                 {
                     Require(records.insert(command).second, "duplicate save schema");
-                    row.Integer(9, 9);
+                    row.Integer(9, 12);
                 }
                 else if (command == "save_header")
                 {
@@ -233,6 +272,53 @@ bool LevelOne::RestoreWorld(bool automatic)
                                 motion[12] >= 0,
                             "invalid player animation timers");
                 }
+                else if (command == "player_combo")
+                {
+                    Require(records.insert(command).second, "duplicate player combo");
+                    restoredAttackStep = row.Integer(0, 2);
+                    restoredAttackChain = row.Number(0, content.rules.attackCooldown + .36f);
+                }
+                else if (command == "player_mana")
+                {
+                    Require(records.insert(command).second, "duplicate mana state");
+                    restoredMana = row.Number(0, 500);
+                }
+                else if (command == "skill_loadout")
+                {
+                    Require(records.insert(command).second, "duplicate skill loadout");
+                    restoredSkillPage = row.Integer(0, LevelData::PlayerSkillSlots /
+                                                           LevelData::PlayerSkillsPerPage - 1);
+                    restoredWardTime = row.Number(0, 5);
+                    restoredWardReduction = row.Number(0, .85f);
+                }
+                else if (command == "skill_cooldown")
+                {
+                    const auto id = row.Word();
+                    Require(restoredCooldowns.size() < LevelData::PlayerSkillSlots,
+                            "too many saved cooldowns");
+                    Require(restoredCooldowns.emplace(id, row.Number(0, 60)).second,
+                            "duplicate saved skill cooldown");
+                }
+                else if (command == "skill_cast")
+                {
+                    Require(records.insert(command).second, "duplicate skill cast");
+                    restoredSkillId = row.Word();
+                    const float width = static_cast<float>(content.width);
+                    const float height = static_cast<float>(content.height);
+                    restoredCast.origin = {row.Number(0, width), row.Number(0, height)};
+                    restoredCast.target = {row.Number(0, width), row.Number(0, height)};
+                    restoredCast.direction = {row.Number(-1, 1), row.Number(-1, 1)};
+                    restoredCast.remaining = row.Number(0, 3);
+                    restoredCast.resolved = row.Integer(0, 1) != 0;
+                    restoredCast.allowFriendly = row.Integer(0, 1) != 0;
+                    restoredCast.applications = row.HasValue() ? row.Integer(0, 5)
+                                                               : int(restoredCast.resolved);
+                    Require(restoredCast.resolved == (restoredCast.applications > 0),
+                            "saved skill resolution count disagrees with cast");
+                    const float length =
+                        std::hypot(restoredCast.direction.x, restoredCast.direction.y);
+                    Require(std::abs(length - 1) <= .01f, "invalid saved skill direction");
+                }
                 else if (command == "enemy_state")
                 {
                     Require(restoredEnemies.size() < 1024, "too many saved enemies");
@@ -253,7 +339,7 @@ bool LevelOne::RestoreWorld(bool automatic)
                     enemy.attackY = row.Number(0, static_cast<float>(map.Height));
                     enemy.movement = row.Number(0, 1);
                     enemy.facing = row.Number(-1, 1);
-                    enemy.strikeTime = row.Number(0, 1);
+                    enemy.strikeTime = row.Number(0, 2);
                     enemy.collapse = row.Number(0, 1);
                     enemy.targetKind = row.Integer(0, 3);
                     enemy.targetIndex = row.Integer(-1, 1023);
@@ -265,6 +351,31 @@ bool LevelOne::RestoreWorld(bool automatic)
                     enemy.yaw = row.Number(-3.142f, 3.142f);
                     enemy.wilderness = row.Integer(0, 1) != 0;
                     enemy.respawnRemaining = row.Number(0, content.respawnSeconds);
+                    if (row.HasValue())
+                    {
+                        const auto active = row.Word();
+                        const auto next = row.Word();
+                        const auto& attacks = enemy.type.attacks;
+                        for (int i = 0; i < int(attacks.size()); ++i)
+                        {
+                            if (active == attacks[i].id)
+                            {
+                                enemy.attackPattern = i;
+                            }
+                            if (next == attacks[i].id)
+                            {
+                                enemy.nextAttack = i + 1;
+                            }
+                        }
+                        if (active != "-" && !enemy.Pattern())
+                        {
+                            // A removed attack cannot resume as a charge or apply its damage.
+                            enemy.windup = 0;
+                            enemy.strikeTime = 0;
+                        }
+                    }
+                    enemy.windup = std::min(enemy.windup, enemy.WindupDuration());
+                    enemy.strikeTime = std::min(enemy.strikeTime, enemy.RecoveryDuration());
                     Require(!enemy.wilderness || content.wildernessCount > 0,
                             "unexpected saved wilderness unit");
                     Require(enemy.dead || enemy.respawnRemaining == 0,
@@ -376,6 +487,45 @@ bool LevelOne::RestoreWorld(bool automatic)
         attackAimX = motion[13];
         attackAimY = motion[14];
         attackResolved = resolved;
+        ResetPlayerMotion();
+        attackStep = restoredAttackStep;
+        attackChainTime = restoredAttackChain;
+        if (restoredMana >= 0)
+        {
+            mana = std::min(restoredMana, static_cast<float>(content.maximumMana));
+        }
+        if (content.maximumMana > 0)
+        {
+            skillPage = std::min(restoredSkillPage, skillPageCount - 1);
+            if (stats.health > 0)
+            {
+                wardTime = restoredWardTime;
+                wardReduction = restoredWardReduction;
+            }
+        }
+        for (int slot = 0; slot < LevelData::PlayerSkillSlots; ++slot)
+        {
+            const auto& skill = content.playerSkills[slot];
+            if (skill.id.empty())
+            {
+                continue;
+            }
+            const auto previousCooldown = restoredCooldowns.find(skill.id);
+            if (previousCooldown != restoredCooldowns.end())
+            {
+                skillCooldowns[slot] = std::min(previousCooldown->second, skill.cooldown);
+            }
+            if (skill.id == restoredSkillId && restoredCast.remaining > 0 &&
+                stats.health > 0 && attackTime <= 0)
+            {
+                playerCast = restoredCast;
+                playerCast.slot = slot;
+                playerCast.remaining = std::min(playerCast.remaining, skill.Duration());
+                playerCast.applications = std::min(playerCast.applications, skill.count);
+                playerVisualYaw = std::atan2(-playerCast.direction.x, -playerCast.direction.y);
+                playerWasMoving = false;
+            }
+        }
         completed = stats.level >= content.goalLevel && stats.allocated >= content.goalAllocated &&
                     pickups >= content.goalPickups;
         CreateCitizens();

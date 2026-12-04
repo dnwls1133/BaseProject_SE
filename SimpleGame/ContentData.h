@@ -113,6 +113,12 @@ class Row
         Require(stream.eof() || stream.peek() == '#', "unexpected trailing values");
     }
 
+    bool HasValue()
+    {
+        stream >> std::ws;
+        return !stream.eof() && stream.peek() != '#';
+    }
+
   private:
     std::istringstream stream;
 };

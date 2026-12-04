@@ -50,6 +50,40 @@ gait Healer 1.1333333 2.1750000
 asset InfectedWanderer Resources/Meshes/InfectedWanderer.rmesh
 gait InfectedWanderer 1.1333333 2.1750000
 asset Lantern Resources/Meshes/Lantern.rmesh
+asset LevelOne_AshWeaver Resources/Meshes/LevelOne_AshWeaver.rmesh
+gait LevelOne_AshWeaver 0.3683333 0.7150000
+asset LevelOne_AshWeaver_High Resources/Meshes/LevelOne_AshWeaver_High.rmesh
+gait LevelOne_AshWeaver_High 0.3683333 0.7150000
+asset LevelOne_Body_7H Resources/Meshes/LevelOne_Body_7H.rmesh
+detail LevelOne_Body_7H Resources/Detail/LevelOne_Body_7H.rlod
+gait LevelOne_Body_7H 1.1333333 2.1750000
+asset LevelOne_Duelist Resources/Meshes/LevelOne_Duelist.rmesh
+gait LevelOne_Duelist 1.1333333 2.1750000
+asset LevelOne_Duelist_High Resources/Meshes/LevelOne_Duelist_High.rmesh
+gait LevelOne_Duelist_High 1.1333333 2.1750000
+asset LevelOne_Healer Resources/Meshes/LevelOne_Healer.rmesh
+detail LevelOne_Healer Resources/Detail/LevelOne_Healer.rlod
+gait LevelOne_Healer 1.1333333 2.1750000
+asset LevelOne_HollowThrall Resources/Meshes/LevelOne_HollowThrall.rmesh
+gait LevelOne_HollowThrall 1.7340000 3.3277500
+asset LevelOne_HollowThrall_High Resources/Meshes/LevelOne_HollowThrall_High.rmesh
+gait LevelOne_HollowThrall_High 1.7340000 3.3277500
+asset LevelOne_InfectedWanderer Resources/Meshes/LevelOne_InfectedWanderer.rmesh
+detail LevelOne_InfectedWanderer Resources/Detail/LevelOne_InfectedWanderer.rlod
+gait LevelOne_InfectedWanderer 1.1333333 2.1750000
+asset LevelOne_Pilgrim Resources/Meshes/LevelOne_Pilgrim.rmesh
+detail LevelOne_Pilgrim Resources/Detail/LevelOne_Pilgrim.rlod
+gait LevelOne_Pilgrim 1.1333333 2.1750000
+asset LevelOne_RibBrute Resources/Meshes/LevelOne_RibBrute.rmesh
+gait LevelOne_RibBrute 2.2440000 4.3065000
+asset LevelOne_RibBrute_High Resources/Meshes/LevelOne_RibBrute_High.rmesh
+gait LevelOne_RibBrute_High 2.2440000 4.3065000
+asset LevelOne_Scavenger Resources/Meshes/LevelOne_Scavenger.rmesh
+detail LevelOne_Scavenger Resources/Detail/LevelOne_Scavenger.rlod
+gait LevelOne_Scavenger 1.1333333 2.1750000
+asset LevelOne_Warden Resources/Meshes/LevelOne_Warden.rmesh
+detail LevelOne_Warden Resources/Detail/LevelOne_Warden.rlod
+gait LevelOne_Warden 1.1333333 2.1750000
 asset Mycelium_Roots Resources/Meshes/Mycelium_Roots.rmesh
 asset Pilgrim Resources/Meshes/Pilgrim.rmesh
 gait Pilgrim 1.1333333 2.1750000
@@ -93,12 +127,16 @@ gait Weak_HollowThrall 1.7340000 3.3277500
 asset Weak_StarvedHound Resources/Meshes/Weak_StarvedHound.rmesh
 gait Weak_StarvedHound 0.6400000 1.2800000
 asset WorkHammer Resources/Meshes/WorkHammer.rmesh
+detail_variant LevelOne_Duelist LevelOne_Duelist_High
+detail_variant LevelOne_HollowThrall LevelOne_HollowThrall_High
+detail_variant LevelOne_AshWeaver LevelOne_AshWeaver_High
+detail_variant LevelOne_RibBrute LevelOne_RibBrute_High
 prefab Pilgrim 180 1.15
 part Pilgrim Pilgrim 0 0 0 0 1 1 1
 prefab Infected 180 1.0
-part Infected Weak_HollowThrall 0 0 0 0 1 1 1
+part Infected LevelOne_HollowThrall 0 0 0 0 1 1 1
 prefab Brute 180 0.85
-part Brute Danger_RibBrute 0 0 0 0 1 1 1
+part Brute LevelOne_RibBrute 0 0 0 0 1 1 1
 prefab Pillar 180 1.0
 part Pillar Post_2m4 0 0 0 0 1 1 1
 prefab Roots 180 1.0
@@ -112,7 +150,7 @@ part Potion BloodVial 0 0 0 0 1 1 1
 prefab Fragment 180 0.35
 part Fragment Egg_Cluster 0 0 0 0 1 1 1
 prefab Crawler 180 1.1
-part Crawler Weak_AshWeaver 0 0 0 0 1 1 1
+part Crawler LevelOne_AshWeaver 0 0 0 0 1 1 1
 prefab BrokenWall 180 1.0
 part BrokenWall Wall_Ruined_2m 0 0 0 0 1 1 1
 prefab Arch 180 1.0
@@ -205,16 +243,20 @@ part FieldBed Grass_Dry_Clump 0.65 0 0 0 1 1 1
 part FieldBed Grass_Dry_Clump -0.65 0 0.65 0 1 1 1
 part FieldBed Grass_Dry_Clump 0 0 0.65 0 1 1 1
 part FieldBed Grass_Dry_Clump 0.65 0 0.65 0 1 1 1
+prefab ResourceDuelist 180 1.15
+part ResourceDuelist LevelOne_Duelist 0 0 0 0 1 1 1
 prefab ResourceWarden 180 1.15
-part ResourceWarden Warden 0 0 0 0 1 1 1
+part ResourceWarden LevelOne_Warden 0 0 0 0 1 1 1
 prefab ResourceHealer 180 1.15
-part ResourceHealer Healer 0 0 0 0 1 1 1
+part ResourceHealer LevelOne_Healer 0 0 0 0 1 1 1
 prefab ResourceMerchant 180 1.15
-part ResourceMerchant Scavenger 0 0 0 0 1 1 1
+part ResourceMerchant LevelOne_Scavenger 0 0 0 0 1 1 1
 prefab ResourceCivilian 180 1.15
-part ResourceCivilian Body_7H 0 0 0 0 1 1 1
+part ResourceCivilian LevelOne_Body_7H 0 0 0 0 1 1 1
+prefab ResourceScholar 180 1.15
+part ResourceScholar LevelOne_Pilgrim 0 0 0 0 1 1 1
 prefab ResourceInfected 180 1.15
-part ResourceInfected InfectedWanderer 0 0 0 0 1 1 1
+part ResourceInfected LevelOne_InfectedWanderer 0 0 0 0 1 1 1
 prefab ResourceHound 180 1.0
 part ResourceHound Danger_ThornHound 0 0 0 0 1 1 1
 prefab ResourceSpitter 180 0.9

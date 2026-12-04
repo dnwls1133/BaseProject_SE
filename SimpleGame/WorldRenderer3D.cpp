@@ -2,6 +2,7 @@
 #include "WorldRenderer3D.h"
 #include <stdexcept>
 #include "WorldShaders3D.h"
+#include "WorldEffects3D.h"
 #include <algorithm>
 #include <cstddef>
 #include <iostream>
@@ -123,9 +124,18 @@ std::vector<Vertex3D> Primitive(int shape)
     }
     return v;
 }
+
+bool WithinModelDetailRange(Vec3 origin, const Camera3D& camera)
+{
+    constexpr float detailRadius = 8.f;
+    const float x = origin.x - camera.target.x;
+    const float z = origin.z - camera.target.z;
+    return x * x + z * z <= detailRadius * detailRadius;
+}
 } // namespace
 
-void WorldRenderer3D::Upload(Buffer& b, const std::vector<Vertex3D>& vertices)
+void WorldRenderer3D::Upload(Buffer& b, const std::vector<Vertex3D>& vertices,
+                             const std::vector<std::uint32_t>& indices)
 {
     glGenVertexArrays(1, &b.vao);
     glBindVertexArray(b.vao);
@@ -134,6 +144,14 @@ void WorldRenderer3D::Upload(Buffer& b, const std::vector<Vertex3D>& vertices)
     glBufferData(GL_ARRAY_BUFFER, vertices.size() * sizeof(Vertex3D), vertices.data(),
                  GL_STATIC_DRAW);
     b.count = static_cast<GLsizei>(vertices.size());
+    if (!indices.empty())
+    {
+        glGenBuffers(1, &b.indices);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, b.indices);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.size() * sizeof(std::uint32_t),
+                     indices.data(), GL_STATIC_DRAW);
+        b.count = static_cast<GLsizei>(indices.size());
+    }
     for (int i = 0; i < 3; ++i)
     {
         glEnableVertexAttribArray(i);
@@ -179,9 +197,19 @@ WorldRenderer3D::WorldRenderer3D()
 {
     shader = Program(WorldShaders3D::Vertex, WorldShaders3D::Fragment);
     shadowShader = Program(WorldShaders3D::ShadowVertex, WorldShaders3D::Shadow);
+    effectShader = Program(WorldEffects3D::Vertex, WorldEffects3D::Fragment);
     for (int i = 0; i < 5; ++i)
     {
         Upload(primitives[i], Primitive(i));
+    }
+    if (effectShader)
+    {
+        constexpr Vec3 normal{0, 0, 1};
+        constexpr Vertex3D a{{-.5f, -.5f, 0}, normal};
+        constexpr Vertex3D b{{.5f, -.5f, 0}, normal};
+        constexpr Vertex3D c{{.5f, .5f, 0}, normal};
+        constexpr Vertex3D d{{-.5f, .5f, 0}, normal};
+        Upload(effectQuad, {a, b, c, a, c, d});
     }
     Mat4 identity;
     glGenBuffers(1, &identityPalette);
@@ -218,11 +246,16 @@ WorldRenderer3D::WorldRenderer3D()
 
 void WorldRenderer3D::Release(Buffer& b)
 {
-    glDeleteBuffers(1, &b.palette);
-    glDeleteTextures(1, &b.paletteTexture);
     glDeleteBuffers(1, &b.vertices);
+    glDeleteBuffers(1, &b.indices);
     glDeleteBuffers(1, &b.instances);
     glDeleteVertexArrays(1, &b.vao);
+}
+
+void WorldRenderer3D::Release(PaletteBuffer& palette)
+{
+    glDeleteTextures(1, &palette.texture);
+    glDeleteBuffers(1, &palette.matrices);
 }
 
 WorldRenderer3D::~WorldRenderer3D()
@@ -235,11 +268,17 @@ WorldRenderer3D::~WorldRenderer3D()
     {
         Release(b.second);
     }
+    for (auto& palette : skinPalettes)
+    {
+        Release(palette.second);
+    }
+    Release(effectQuad);
     glDeleteBuffers(1, &identityPalette);
     glDeleteTextures(1, &identityPaletteTexture);
     glDeleteTextures(3, surfaceTextures);
     glDeleteProgram(shader);
     glDeleteProgram(shadowShader);
+    glDeleteProgram(effectShader);
     glDeleteFramebuffers(1, &shadowFbo);
     glDeleteTextures(1, &shadowDepth);
 }
@@ -251,6 +290,8 @@ void WorldRenderer3D::Begin()
         b.clear();
     }
     lamps.clear();
+    effectLamps.clear();
+    effectInstances.clear();
     for (auto& batch : meshInstances)
     {
         batch.second.clear();
@@ -262,6 +303,18 @@ void WorldRenderer3D::Begin()
             meshInstances.erase(it->first);
             Release(it->second);
             it = staticBuffers.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+    for (auto it = skinPalettes.begin(); it != skinPalettes.end();)
+    {
+        if (it->second.owner.expired())
+        {
+            Release(it->second);
+            it = skinPalettes.erase(it);
         }
         else
         {
@@ -296,6 +349,34 @@ void WorldRenderer3D::Submit(int shape, const Mat4& matrix, Color color, float m
     }
 }
 
+GLuint WorldRenderer3D::EnsureSkinPalette(const std::shared_ptr<const std::vector<Mat4>>& frames)
+{
+    if (!frames || frames->size() <= 1)
+    {
+        return 0;
+    }
+    const auto existing = skinPalettes.find(frames.get());
+    if (existing != skinPalettes.end())
+    {
+        return existing->second.texture;
+    }
+    GLint maximum = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_BUFFER_SIZE, &maximum);
+    if (frames->size() * 4 > std::size_t(maximum))
+    {
+        throw std::runtime_error("GPU skin palette exceeds texture buffer capacity");
+    }
+    auto& palette = skinPalettes[frames.get()];
+    palette.owner = frames;
+    glGenBuffers(1, &palette.matrices);
+    glBindBuffer(GL_TEXTURE_BUFFER, palette.matrices);
+    glBufferData(GL_TEXTURE_BUFFER, frames->size() * sizeof(Mat4), frames->data(), GL_STATIC_DRAW);
+    glGenTextures(1, &palette.texture);
+    glBindTexture(GL_TEXTURE_BUFFER, palette.texture);
+    glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, palette.matrices);
+    return palette.texture;
+}
+
 void WorldRenderer3D::Submit(const std::shared_ptr<Geometry3D>& mesh, const Mat4& transform,
                              const std::array<float, 4>& clip, Color tint, Vec3 animation)
 {
@@ -308,25 +389,9 @@ void WorldRenderer3D::Submit(const std::shared_ptr<Geometry3D>& mesh, const Mat4
     if (it == staticBuffers.end())
     {
         Buffer b;
-        Upload(b, mesh->vertices);
+        b.paletteTexture = EnsureSkinPalette(mesh->skinFrames);
+        Upload(b, mesh->vertices, mesh->indices);
         b.owner = mesh;
-        if (mesh->skinFrames.size() > 1)
-        {
-            GLint maximum = 0;
-            glGetIntegerv(GL_MAX_TEXTURE_BUFFER_SIZE, &maximum);
-            if (mesh->skinFrames.size() * 4 > std::size_t(maximum))
-            {
-                Release(b);
-                throw std::runtime_error("GPU skin palette exceeds texture buffer capacity");
-            }
-            glGenBuffers(1, &b.palette);
-            glBindBuffer(GL_TEXTURE_BUFFER, b.palette);
-            glBufferData(GL_TEXTURE_BUFFER, mesh->skinFrames.size() * sizeof(Mat4),
-                         mesh->skinFrames.data(), GL_STATIC_DRAW);
-            glGenTextures(1, &b.paletteTexture);
-            glBindTexture(GL_TEXTURE_BUFFER, b.paletteTexture);
-            glTexBuffer(GL_TEXTURE_BUFFER, GL_RGBA32F, b.palette);
-        }
         b.instanceCount = b.shadowCount = 1;
         Instance instance;
         instance.material = -1;
@@ -348,6 +413,66 @@ void WorldRenderer3D::Light(Vec3 p, Color c)
     lamps.push_back({p, c});
 }
 
+void WorldRenderer3D::EffectLight(Vec3 position, Color color, float radius)
+{
+    color.r = std::clamp(color.r, 0.f, 4.f);
+    color.g = std::clamp(color.g, 0.f, 4.f);
+    color.b = std::clamp(color.b, 0.f, 4.f);
+    if (std::max({color.r, color.g, color.b}) >= .025f)
+    {
+        effectLamps.push_back({position, color, 1.f / (radius * radius)});
+    }
+}
+
+void WorldRenderer3D::SubmitEffect(WorldEffect kind, const Mat4& transform, Color color,
+                                   float phase, float parameter, const std::array<float, 4>& clip)
+{
+    if (!effectShader || color.a <= 0.f)
+    {
+        return;
+    }
+
+    Instance instance;
+    instance.transform = transform;
+    instance.color = color;
+    instance.material = static_cast<float>(kind);
+    instance.animation = {phase, parameter, 0};
+    instance.clip = clip;
+    effectInstances.push_back(instance);
+}
+
+void WorldRenderer3D::DrawEffects(const Camera3D& camera, float time, std::uint64_t& calls)
+{
+    if (effectInstances.empty())
+    {
+        return;
+    }
+
+    PROFILE_SCOPE(World3DEffectSubmit);
+    const auto count = static_cast<GLsizei>(effectInstances.size());
+    glBindBuffer(GL_ARRAY_BUFFER, effectQuad.instances);
+    glBufferData(GL_ARRAY_BUFFER, effectInstances.size() * sizeof(Instance),
+                 effectInstances.data(), GL_STREAM_DRAW);
+    glUseProgram(effectShader);
+    glUniformMatrix4fv(glGetUniformLocation(effectShader, "viewProjection"), 1, GL_FALSE,
+                       camera.viewProjection.m);
+    glUniform1f(glGetUniformLocation(effectShader, "time"), time);
+    glBindVertexArray(effectQuad.vao);
+    glDisable(GL_CULL_FACE);
+    glDepthMask(GL_FALSE);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_ONE, GL_ONE);
+    glDrawArraysInstanced(GL_TRIANGLES, 0, effectQuad.count, count);
+    glDepthMask(GL_TRUE);
+
+    ++calls;
+    Profile::Add(Profile::Metric::DrawCalls);
+    Profile::Add(Profile::Metric::GeometryDraws);
+    Profile::Add(Profile::Metric::World3DInstances, count);
+    Profile::Add(Profile::Metric::World3DTriangles, double(effectQuad.count / 3) * count);
+    Profile::Add(Profile::Metric::World3DEffectInstances, count);
+}
+
 void WorldRenderer3D::Draw(std::uint64_t& calls, bool shadows)
 {
     auto draw = [&](const Buffer& b)
@@ -358,7 +483,14 @@ void WorldRenderer3D::Draw(std::uint64_t& calls, bool shadows)
             return;
         }
         glBindVertexArray(b.vao);
-        glDrawArraysInstanced(GL_TRIANGLES, 0, b.count, count);
+        if (b.indices)
+        {
+            glDrawElementsInstanced(GL_TRIANGLES, b.count, GL_UNSIGNED_INT, nullptr, count);
+        }
+        else
+        {
+            glDrawArraysInstanced(GL_TRIANGLES, 0, b.count, count);
+        }
         ++calls;
         Profile::Add(Profile::Metric::DrawCalls);
         Profile::Add(Profile::Metric::GeometryDraws);
@@ -366,16 +498,24 @@ void WorldRenderer3D::Draw(std::uint64_t& calls, bool shadows)
     };
     // Authored grass/cloth includes two-sided surfaces. Keep their reverse faces visible.
     glDisable(GL_CULL_FACE);
+    glActiveTexture(GL_TEXTURE4);
+    GLuint boundPalette = identityPaletteTexture;
+    glBindTexture(GL_TEXTURE_BUFFER, boundPalette);
     for (const auto* mesh : meshDrawOrder)
     {
         const auto& buffer = staticBuffers.at(mesh);
-        glActiveTexture(GL_TEXTURE4);
-        glBindTexture(GL_TEXTURE_BUFFER,
-                      buffer.paletteTexture ? buffer.paletteTexture : identityPaletteTexture);
+        const GLuint palette = buffer.paletteTexture ? buffer.paletteTexture : identityPaletteTexture;
+        if (palette != boundPalette)
+        {
+            glBindTexture(GL_TEXTURE_BUFFER, palette);
+            boundPalette = palette;
+        }
         draw(buffer);
     }
-    glActiveTexture(GL_TEXTURE4);
-    glBindTexture(GL_TEXTURE_BUFFER, identityPaletteTexture);
+    if (boundPalette != identityPaletteTexture)
+    {
+        glBindTexture(GL_TEXTURE_BUFFER, identityPaletteTexture);
+    }
     glEnable(GL_CULL_FACE);
     for (auto& b : primitives)
     {
@@ -446,6 +586,9 @@ void WorldRenderer3D::Render(GLuint target, const Camera3D& camera, float time,
                                 distanceSquared(meshInstances.at(b).front());
                      });
     const Vec3 sun = Normalize({-.55f, 1, -.35f});
+    // An orthographic camera gives the same view and sun half vector to every pixel.
+    const Vec3 view = Normalize(camera.eye - camera.target);
+    const Vec3 sunHalf = Normalize(view + sun);
     const Vec3 right = Normalize(Cross(sun * -1, {0, 1, 0}));
     const Vec3 up = Cross(right, sun * -1);
     constexpr float shadowTexel = 90.f / 2048;
@@ -470,8 +613,6 @@ void WorldRenderer3D::Render(GLuint target, const Camera3D& camera, float time,
     glUseProgram(shadowShader);
     glUniform1i(glGetUniformLocation(shadowShader, "skinPalette"), 4);
     glUniformMatrix4fv(glGetUniformLocation(shadowShader, "viewProjection"), 1, GL_FALSE, light.m);
-    glUniformMatrix4fv(glGetUniformLocation(shadowShader, "lightMatrix"), 1, GL_FALSE, light.m);
-    glUniform1f(glGetUniformLocation(shadowShader, "time"), time);
     {
         PROFILE_SCOPE(Shadow3D);
         Draw(calls, true);
@@ -492,32 +633,64 @@ void WorldRenderer3D::Render(GLuint target, const Camera3D& camera, float time,
     glUniformMatrix4fv(glGetUniformLocation(shader, "viewProjection"), 1, GL_FALSE,
                        camera.viewProjection.m);
     glUniformMatrix4fv(glGetUniformLocation(shader, "lightMatrix"), 1, GL_FALSE, light.m);
-    glUniform3f(glGetUniformLocation(shader, "eye"), camera.eye.x, camera.eye.y, camera.eye.z);
+    glUniform3f(glGetUniformLocation(shader, "viewDirection"), view.x, view.y, view.z);
+    glUniform4f(glGetUniformLocation(shader, "sunHalf"), sunHalf.x, sunHalf.y, sunHalf.z,
+                Dot(view, sunHalf));
     glUniform3f(glGetUniformLocation(shader, "focus"), camera.target.x, camera.target.y,
                 camera.target.z);
     glUniform1f(glGetUniformLocation(shader, "time"), time);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, shadowDepth);
     glUniform1i(glGetUniformLocation(shader, "shadowMap"), 0);
-    std::sort(lamps.begin(), lamps.end(),
-              [&](const Lamp& a, const Lamp& b)
-              {
-                  return Dot(a.position - camera.target, a.position - camera.target) <
-                         Dot(b.position - camera.target, b.position - camera.target);
-              });
-    int count = std::min(8, static_cast<int>(lamps.size()));
-    glUniform1i(glGetUniformLocation(shader, "lampCount"), count);
-    for (int i = 0; i < count; ++i)
+    constexpr int maxVisibleLamps = 8;
+    constexpr int maxEffectLamps = 3;
+    const int effectCount = std::min(maxEffectLamps, static_cast<int>(effectLamps.size()));
+    const int sceneCount =
+        std::min(maxVisibleLamps - effectCount, static_cast<int>(lamps.size()));
+    const auto distanceSquaredToFocus = [&](const Lamp& lamp)
     {
-        auto& p = lamps[i].position;
-        auto& c = lamps[i].color;
-        glUniform3f(
-            glGetUniformLocation(shader, ("lampPosition[" + std::to_string(i) + "]").c_str()), p.x,
-            p.y, p.z);
-        glUniform3f(glGetUniformLocation(shader, ("lampColor[" + std::to_string(i) + "]").c_str()),
-                    c.r, c.g, c.b);
+        const Vec3 delta = lamp.position - camera.target;
+        return Dot(delta, delta);
+    };
+    std::partial_sort(lamps.begin(), lamps.begin() + sceneCount, lamps.end(),
+                      [&](const Lamp& a, const Lamp& b)
+                      {
+                          return distanceSquaredToFocus(a) < distanceSquaredToFocus(b);
+                      });
+    const auto effectPriority = [&](const Lamp& lamp)
+    {
+        const float peak = std::max({lamp.color.r, lamp.color.g, lamp.color.b});
+        return peak / (1.f + distanceSquaredToFocus(lamp) * .055f);
+    };
+    std::partial_sort(effectLamps.begin(), effectLamps.begin() + effectCount, effectLamps.end(),
+                      [&](const Lamp& a, const Lamp& b)
+                      {
+                          return effectPriority(a) > effectPriority(b);
+                      });
+    const int count = sceneCount + effectCount;
+    Profile::Set(Profile::Metric::World3DEffectLights, effectCount);
+    glUniform1i(glGetUniformLocation(shader, "lampCount"), count);
+
+    if (count > 0)
+    {
+        std::array<float, maxVisibleLamps * 4> positions{};
+        std::array<float, maxVisibleLamps * 3> colors{};
+        for (int i = 0; i < count; ++i)
+        {
+            const auto& lamp = i < sceneCount ? lamps[i] : effectLamps[i - sceneCount];
+            positions[i * 4] = lamp.position.x;
+            positions[i * 4 + 1] = lamp.position.y;
+            positions[i * 4 + 2] = lamp.position.z;
+            positions[i * 4 + 3] = lamp.inverseRadiusSquared;
+            colors[i * 3] = lamp.color.r;
+            colors[i * 3 + 1] = lamp.color.g;
+            colors[i * 3 + 2] = lamp.color.b;
+        }
+        glUniform4fv(glGetUniformLocation(shader, "lampPosition[0]"), count, positions.data());
+        glUniform3fv(glGetUniformLocation(shader, "lampColor[0]"), count, colors.data());
     }
     Draw(calls, false);
+    DrawEffects(camera, time, calls);
     glBindVertexArray(0);
     glActiveTexture(GL_TEXTURE0);
     glDisable(GL_CULL_FACE);
@@ -535,6 +708,14 @@ void Renderer::UseWorld3D(const Camera3D& value)
 void Renderer::UseScreen2D()
 {
     worldEnabled = false;
+}
+
+bool Renderer::NearModelDetail(const Mat4& transform) const
+{
+    const Vec3 origin{transform.m[12], transform.m[13], transform.m[14]};
+    return worldEnabled &&
+           WithinModelDetailRange(modelSpaceIdentity ? origin : modelSpace3D.Transform(origin),
+                                  camera);
 }
 
 void Renderer::Submit3D(int shape, const Mat4& matrix, Color color, Material mat)
@@ -563,11 +744,45 @@ void Renderer::Submit3D(const std::shared_ptr<Geometry3D>& geometry, const Mat4&
         clipEnabled ? std::array<float, 4>{{float(clipX), float(height - clipY - clipHeight),
                                             float(clipX + clipWidth), float(height - clipY)}}
                     : std::array<float, 4>{{0, 0, float(width), float(height)}};
-    world->Submit(geometry, modelSpaceIdentity ? transform : modelSpace3D * transform, clip, tint,
-                  animation);
+    const Mat4 worldTransform = modelSpaceIdentity ? transform : modelSpace3D * transform;
+    const Vec3 origin{worldTransform.m[12], worldTransform.m[13], worldTransform.m[14]};
+    const bool useDetail =
+        geometry->detail && worldEnabled && WithinModelDetailRange(origin, camera);
+    world->Submit(useDetail ? geometry->detail : geometry, worldTransform, clip, tint, animation);
 }
 
 void Renderer::Light3D(Vec3 p, Color color)
 {
     world->Light(modelSpace3D.Transform(p), color);
+}
+
+void Renderer::EffectLight3D(Vec3 position, Color color, float radius)
+{
+    if (!worldEnabled)
+    {
+        return;
+    }
+    const float reach = std::clamp(radius, .5f, 10.f);
+    const Vec3 point = modelSpaceIdentity ? position : modelSpace3D.Transform(position);
+    const Vec3 extent{reach, reach, reach};
+    if (camera.Visible(point - extent, point + extent))
+    {
+        world->EffectLight(point, color, reach);
+    }
+}
+
+void Renderer::Effect3D(WorldEffect kind, const Mat4& transform, Color color, float phase,
+                        float parameter)
+{
+    if (!worldEnabled)
+    {
+        return;
+    }
+
+    const std::array<float, 4> clip =
+        clipEnabled ? std::array<float, 4>{{float(clipX), float(height - clipY - clipHeight),
+                                            float(clipX + clipWidth), float(height - clipY)}}
+                    : std::array<float, 4>{{0, 0, float(width), float(height)}};
+    world->SubmitEffect(kind, modelSpaceIdentity ? transform : modelSpace3D * transform, color,
+                        phase, parameter, clip);
 }

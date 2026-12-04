@@ -6,6 +6,182 @@
 #include <algorithm>
 #include <cmath>
 
+namespace
+{
+constexpr float LeapWindupFraction = .4f;
+}
+
+bool WorldSociety::AttackFootprint::IsDirectional() const
+{
+    return shape == AttackShape::Line || shape == AttackShape::Cone;
+}
+
+float WorldSociety::AttackFootprint::HalfWidthAt(float distance) const
+{
+    if (shape == AttackShape::Line)
+    {
+        return radius;
+    }
+    const float radialWidth = std::sqrt(std::max(0.f, range * range - distance * distance));
+    return std::min(radialWidth, radius + distance * .4f);
+}
+
+Point WorldSociety::AttackFootprint::ToWorld(float distance, float lateral) const
+{
+    return {origin.x + forward.x * distance - forward.y * lateral,
+            origin.y + forward.y * distance + forward.x * lateral};
+}
+
+bool WorldSociety::AttackFootprint::Contains(Point point) const
+{
+    if (!IsDirectional())
+    {
+        return std::hypot(point.x - center.x, point.y - center.y) <= radius;
+    }
+    const float x = point.x - origin.x, y = point.y - origin.y;
+    const float depth = x * forward.x + y * forward.y;
+    const float side = std::abs(y * forward.x - x * forward.y);
+    return depth >= rear && depth <= range && side <= HalfWidthAt(depth);
+}
+
+bool WorldSociety::AttackFootprint::CanDamage(Point point, const RandomLevelMap& map) const
+{
+    return landed && Contains(point) && map.Visible(origin.x, origin.y, point.x, point.y);
+}
+
+WorldSociety::AttackFootprint WorldSociety::ConflictFootprint(const Npc& npc) const
+{
+    const auto* attack = FindConflictAttack(npc.attackPattern);
+    if (!attack)
+    {
+        return {};
+    }
+    const float dx = npc.attackPoint.x - npc.attackOrigin.x;
+    const float dy = npc.attackPoint.y - npc.attackOrigin.y;
+    const float length = std::hypot(dx, dy);
+    const Point forward = length > .001f ? Point{dx / length, dy / length}
+                                        : Point{-std::sin(npc.yaw), -std::cos(npc.yaw)};
+    const bool landed = npc.attackPattern != 4 ||
+                        std::hypot(npc.x - npc.attackPoint.x, npc.y - npc.attackPoint.y) <=
+                            Npc::LeapLandingTolerance;
+    const bool magic = npc.attackPattern >= FirstMagicPattern;
+    const Point center = attack->shape == AttackShape::Nova ? npc.attackOrigin : npc.attackPoint;
+    AttackFootprint footprint{npc.attackOrigin, center, forward, attack->range, attack->radius,
+                              magic ? 0.f : -.2f, attack->shape, landed};
+    if (magic && footprint.IsDirectional())
+    {
+        footprint.center = footprint.ToWorld(footprint.range, 0);
+    }
+    return footprint;
+}
+
+bool WorldSociety::CanBeginConflictAttack(const Npc& npc, int pattern, Point goal,
+                                         const RandomLevelMap& map) const
+{
+    const auto* attack = FindConflictAttack(pattern);
+    return attack && std::hypot(goal.x - npc.x, goal.y - npc.y) <= attack->CastRange() &&
+           map.Visible(npc.x, npc.y, goal.x, goal.y) &&
+           (pattern != 4 || map.CanTravel(npc.x, npc.y, goal.x, goal.y));
+}
+
+int WorldSociety::ChooseConflictAttack(const Npc& npc, Point goal, const RandomLevelMap& map) const
+{
+    const int signature = npc.signatureAttack;
+    const int cadence = npc.signatureStyle < .5f ? 3 : 4;
+    const bool switchTechnique = npc.attackSequence % cadence == cadence - 1;
+    if (npc.spellCount > 0)
+    {
+        if (switchTechnique && CanBeginConflictAttack(npc, npc.weaponAttack, goal, map))
+        {
+            return npc.weaponAttack;
+        }
+        // Rotate the spell slots independently of the scheduled weapon turns.
+        const int spellTurn = npc.attackSequence - npc.attackSequence / cadence;
+        for (int offset = 0; offset < npc.spellCount; ++offset)
+        {
+            const int pattern = npc.spellRoster[(spellTurn + offset) % npc.spellCount];
+            if (CanBeginConflictAttack(npc, pattern, goal, map))
+            {
+                return pattern;
+            }
+        }
+        return CanBeginConflictAttack(npc, npc.weaponAttack, goal, map) ? npc.weaponAttack
+                                                                       : signature;
+    }
+
+    constexpr int alternatives[] = {1, 2, 1, 2, 1, 7, 1, 5};
+    const int alternative =
+        signature >= 0 && signature < FirstMagicPattern ? alternatives[signature] : 0;
+    if ((switchTechnique || !CanBeginConflictAttack(npc, signature, goal, map)) &&
+        CanBeginConflictAttack(npc, alternative, goal, map))
+    {
+        return alternative;
+    }
+    return signature;
+}
+
+void WorldSociety::BeginConflictAttack(Npc& npc, int pattern, Point goal)
+{
+    const auto* attack = FindConflictAttack(pattern);
+    if (!attack)
+    {
+        return;
+    }
+    npc.attackPattern = pattern;
+    npc.attackOrigin = {npc.x, npc.y};
+    npc.attackPoint = goal;
+    npc.attackDuration = npc.windup = attack->windup;
+    npc.effectTime = 0;
+    npc.lastAttack = AttackTechniqueName(npc, pattern) + " · 예고";
+    if (std::hypot(goal.x - npc.x, goal.y - npc.y) > .001f)
+    {
+        npc.yaw = std::atan2(npc.x - goal.x, npc.y - goal.y);
+        npc.facing = goal.x - goal.y < npc.x - npc.y ? -1.f : 1.f;
+    }
+    ++npc.attackSequence;
+}
+
+bool WorldSociety::AdvanceConflictAttack(Npc& npc, float dt, const RandomLevelMap& map) const
+{
+    const auto* attack = FindConflictAttack(npc.attackPattern);
+    if (!attack)
+    {
+        npc.windup = 0;
+        return false;
+    }
+    npc.windup = std::max(0.f, npc.windup - dt);
+    if (npc.attackPattern == 4 && npc.windup < npc.attackDuration * LeapWindupFraction)
+    {
+        const float progress = 1 - npc.windup / (npc.attackDuration * LeapWindupFraction);
+        const float x = npc.attackOrigin.x + (npc.attackPoint.x - npc.attackOrigin.x) * progress;
+        const float y = npc.attackOrigin.y + (npc.attackPoint.y - npc.attackOrigin.y) * progress;
+        if (map.CanTravel(npc.x, npc.y, x, y))
+        {
+            npc.phase += std::hypot(x - npc.x, y - npc.y) * 5;
+            npc.x = x;
+            npc.y = y;
+        }
+    }
+    if (npc.windup > 0)
+    {
+        return false;
+    }
+    npc.strikeTime = .3f;
+    npc.effectTime = Npc::AttackEffectSeconds;
+    npc.cooldown = attack->cooldown;
+    ++npc.attackAttempts;
+    return true;
+}
+
+float WorldSociety::ConflictAttackDamage(const Npc& npc) const
+{
+    const auto* attack = FindConflictAttack(npc.attackPattern);
+    const float proficiency = npc.attackPattern == npc.signatureAttack
+                                  ? .96f + .12f * npc.signatureStyle
+                                  : 1.f;
+    return attack ? npc.attack * attack->damage * proficiency : 0.f;
+}
+
 bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world,
                                      const RandomLevelMap& map, Point player)
 {
@@ -16,93 +192,41 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
     PROFILE_SCOPE(ConflictCombat);
     auto& n = npcs[index];
     const bool hive = IsHive(index);
-    n.effectTime = std::max(0.f, n.effectTime - dt);
     if (n.windup > 0)
     {
-        const auto& attack = conflictAttacks[n.attackPattern];
-        n.windup = std::max(0.f, n.windup - dt);
-        // Leap movement is collision checked and goes to the telegraphed position.
-        if (n.attackPattern == 4 && n.windup < n.attackDuration * .4f)
-        {
-            const float speed = n.speed;
-            n.speed *= 5;
-            MoveTo(n, n.attackPoint, dt, map);
-            n.speed = speed;
-        }
-        if (n.windup > 0)
+        if (!AdvanceConflictAttack(n, dt, map))
         {
             return true;
         }
-        n.strikeTime = .3f;
-        n.effectTime = .55f;
-        n.cooldown = attack.cooldown;
         int hits = 0;
-        const Point origin = n.attackOrigin;
-        const float dx = n.attackPoint.x - origin.x, dy = n.attackPoint.y - origin.y;
-        const float length = std::max(.01f, std::hypot(dx, dy));
-        auto inAttack = [&](Point target)
-        {
-            if (!map.Visible(origin.x, origin.y, target.x, target.y))
-            {
-                return false;
-            }
-            const float tx = target.x - origin.x, ty = target.y - origin.y;
-            const float forward = (tx * dx + ty * dy) / length;
-            const float side = std::abs(tx * dy - ty * dx) / length;
-            if (n.attackPattern == 2)
-            {
-                return forward >= -.2f && forward <= attack.range && side <= attack.radius;
-            }
-            if (n.attackPattern == 1 || n.attackPattern == 3)
-            {
-                return forward >= -.2f && std::hypot(tx, ty) <= attack.range &&
-                       side <= attack.radius + forward * .4f;
-            }
-            if (n.attackPattern == 4 &&
-                std::hypot(n.x - n.attackPoint.x, n.y - n.attackPoint.y) > 1.5f)
-            {
-                return false;
-            }
-            return std::hypot(target.x - n.attackPoint.x, target.y - n.attackPoint.y) <=
-                   attack.radius;
-        };
-        // Bounded perception buckets provide victims; no view-dependent combat authority.
-        for (int other : Nearby(n))
+        const float damage = ConflictAttackDamage(n);
+        const auto footprint = ConflictFootprint(n);
+        // A ranged spell's edge can extend beyond the caster's normal perception range.
+        const float reach = n.attackPattern >= FirstMagicPattern
+                                ? footprint.range + footprint.radius
+                                : 0.f;
+        for (int other : Nearby(n, reach))
         {
             if (!FactionsHostile(n.faction, npcs[other].faction) ||
-                !inAttack({npcs[other].x, npcs[other].y}))
+                !footprint.CanDamage({npcs[other].x, npcs[other].y}, map))
             {
                 continue;
             }
             const float before = npcs[other].health;
-            Damage(index, other, n.attack * attack.damage, world);
+            Damage(index, other, damage, world);
             n.damageDealt += before - npcs[other].health;
             ++hits;
         }
-        if ((hive || n.playerThreat) && inAttack(player))
+        if ((hive || n.playerThreat) && footprint.CanDamage(player, map))
         {
-            playerDamage += std::max(1, int(n.attack * attack.damage));
+            playerDamage += std::max(1, int(damage));
             ++hits;
-        }
-        if (n.attackPattern == 3)
-        {
-            BurnContamination(n.attackPoint, attack.radius + 1, index);
-        }
-        if (n.attackPattern == 7)
-        {
-            const int cell = int(n.attackPoint.y / conflictCell) * contaminationWidth +
-                             int(n.attackPoint.x / conflictCell);
-            if (cell >= 0 && cell < int(contamination.size()) && contamination[cell].scar <= 0 &&
-                map.CanStand(n.attackPoint.x, n.attackPoint.y))
-            {
-                contamination[cell].density = std::min(1.f, contamination[cell].density + .5f);
-            }
         }
         n.attackHits += hits;
         n.attackMisses += hits == 0;
-        n.lastAttack =
-            std::string(AttackPatternName(n.attackPattern)) + (hits ? " · 명중" : " · 회피/빗나감");
-        Record("faction_attack_resolved", n.id, "area", AttackPatternName(n.attackPattern),
+        const auto technique = AttackTechniqueName(n, n.attackPattern);
+        n.lastAttack = technique + (hits ? " · 명중" : " · 회피/빗나감");
+        Record("faction_attack_resolved", n.id, "area", technique,
                std::to_string(hits), "고정된 예고 위치 · 거리/시야/진영으로 실제 피해 판정");
         Profile::Add(Profile::Metric::ConflictStrikes);
         return true;
@@ -133,10 +257,12 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         nearest = playerDistance;
         goal = player;
     }
-    bool engagement = target >= 0 || againstPlayer;
+    const bool engagement = target >= 0 || againstPlayer;
     const bool frontline = hive || n.faction == knightFaction;
     n.target = againstPlayer ? -1 : target;
-    if (engagement && (n.health < 25 || (!frontline && n.combatClass == 0)))
+    const bool civilian = !frontline && n.combatClass == 0 &&
+                          n.signatureAttack < FirstMagicPattern;
+    if (engagement && (n.health < 25 || civilian))
     {
         const float dx = n.x - goal.x, dy = n.y - goal.y;
         const float length = std::max(.01f, std::hypot(dx, dy));
@@ -150,32 +276,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         n.action = Action::Rest;
         return false;
     }
-    int pattern = 1;
-    const bool alternate = (n.attackSequence % 2) != 0;
-    switch (n.combatClass)
-    {
-    case 2:
-        pattern = alternate ? 1 : 2;
-        break;
-    case 3:
-        pattern = alternate ? 2 : 3;
-        break;
-    case 4:
-        pattern = alternate ? 1 : 4;
-        break;
-    case 5:
-        pattern = alternate ? 7 : 5;
-        break;
-    case 6:
-        pattern = alternate ? 1 : 6;
-        break;
-    case 7:
-        pattern = alternate ? 5 : 7;
-        break;
-    default:
-        pattern = alternate ? 2 : 1;
-        break;
-    }
+    const int pattern = engagement ? ChooseConflictAttack(n, goal, map) : n.signatureAttack;
     if (!engagement)
     {
         // Authored settlements are objectives. Empty hostile wilderness is not a
@@ -196,32 +297,8 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
                 n.destination = objective;
             }
         }
-        if (!hive && n.combatClass == 3)
-        {
-            float dirtyDistance = 18;
-            const auto bounds = ContaminationBounds({n.x, n.y}, dirtyDistance);
-            for (int y = bounds.top; y <= bounds.bottom; ++y)
-            {
-                for (int x = bounds.left; x <= bounds.right; ++x)
-                {
-                    if (contamination[y * contaminationWidth + x].density < .08f)
-                    {
-                        continue;
-                    }
-                    Point center{(x + .5f) * conflictCell, (y + .5f) * conflictCell};
-                    const float distance = std::hypot(center.x - n.x, center.y - n.y);
-                    if (distance < dirtyDistance && map.Visible(n.x, n.y, center.x, center.y))
-                    {
-                        dirtyDistance = distance;
-                        goal = center;
-                        pattern = 3;
-                        engagement = true;
-                    }
-                }
-            }
-        }
         // Soldiers return to ordinary needs when they are not under immediate threat.
-        if (!engagement && !hive && HasLife() &&
+        if (!hive && HasLife() &&
             (lives[index].satiation < planningRules.hunger || lives[index].fatigue > 85))
         {
             n.action = Action::Rest;
@@ -229,26 +306,24 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         }
     }
     n.action = engagement ? Action::Combat : Action::Raid;
-    const auto& attack = conflictAttacks[pattern];
+    const auto* attack = FindConflictAttack(pattern);
+    const auto* signature = FindConflictAttack(n.signatureAttack);
     const float distance = std::hypot(goal.x - n.x, goal.y - n.y);
-    if (engagement && distance <= attack.range && n.cooldown <= 0 &&
-        map.Visible(n.x, n.y, goal.x, goal.y))
+    const bool canAttack = engagement && CanBeginConflictAttack(n, pattern, goal, map);
+    if (canAttack && n.cooldown <= 0)
     {
-        n.attackPattern = pattern;
-        n.attackOrigin = {n.x, n.y};
-        n.attackPoint = goal;
-        n.attackDuration = n.windup = attack.windup;
-        n.yaw = std::atan2(n.x - goal.x, n.y - goal.y);
-        ++n.attackSequence;
-        ++n.attackAttempts;
-        n.lastAttack = std::string(AttackPatternName(pattern)) + " · 예고";
+        n.wildlifeSkill = false;
+        BeginConflictAttack(n, pattern, goal);
         if (conversationNpc == index)
         {
             EndConversation();
         }
         return true;
     }
-    if (distance > (engagement ? attack.range * .8f : 1.f))
+    const float approach = canAttack && attack && signature
+                               ? std::min(attack->CastRange(), signature->CastRange()) * .8f
+                               : (engagement ? .1f : 1.f);
+    if (distance > approach)
     {
         MoveTo(n, goal, dt, map);
     }

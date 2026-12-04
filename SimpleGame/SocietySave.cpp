@@ -128,6 +128,7 @@ void WorldSociety::BeginRestore()
     restoredState = false;
     restoredNpcs.assign(npcs.size(), false);
     restoredRegions.assign(regions.size(), false);
+    restoredWarCells.assign(legacyWarCellCount, false);
     campaigns.clear();
     agreements.clear();
     storyLetters.clear();

@@ -476,7 +476,7 @@ bool WorldSociety::ExecuteEconomyOrder(int index, float dt, WorldSimulation& wor
     life.plan.waitingSeconds = 0;
     SetPlanStage(index, PlanStage::Working,
                  order.stage == 3 ? "출발 창고에서 반송 화물 정리" : "거래 당사자와 현장에서 화물 인계");
-    if (life.progress < 3)
+    if (life.progress < EconomyOrder::HandoffSeconds)
     {
         return true;
     }

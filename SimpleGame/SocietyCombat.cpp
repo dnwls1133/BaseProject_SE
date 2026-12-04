@@ -46,6 +46,7 @@ void WorldSociety::Damage(int attacker, int target, float amount, WorldSimulatio
             }
             victim.target = attacker;
             victim.wildTarget = -1;
+            victim.wildlifeSkill = false;
             victim.action = victim.health < 25 ? Action::Flee : Action::Combat;
             victim.nextDecision = minute + rules.decisionPeriod;
             Record("combat_response", victim.id, npcs[attacker].id, "hit",
@@ -75,6 +76,7 @@ void WorldSociety::Damage(int attacker, int target, float amount, WorldSimulatio
         victim.action = Action::Rest;
         victim.target = -1;
         victim.windup = 0;
+        victim.wildlifeSkill = false;
         Record("death", actor, victim.id, "alive", "dead", "사망이 세계 상태에 반영됨", cause);
         auto& damagedRegion = regions[victim.region];
         if (!starvation)
@@ -371,6 +373,7 @@ void WorldSociety::TickActor(std::size_t index, float dt, WorldSimulation& world
     npc.speechTime = std::max(0.f, npc.speechTime - dt);
     npc.flash = std::max(0.f, npc.flash - dt);
     npc.strikeTime = std::max(0.f, npc.strikeTime - dt);
+    npc.effectTime = std::max(0.f, npc.effectTime - dt);
     npc.movement = 0;
     if (!npc.Alive())
     {
@@ -703,6 +706,7 @@ void WorldSociety::WildlifeDamage(const std::string& source, int target, float a
     victim.wildTarget = monster;
     victim.target = -1;
     victim.windup = 0;
+    victim.wildlifeSkill = false;
     victim.action = victim.health < 30 || victim.traits[0] < .5f ? Action::Flee : Action::Combat;
     victim.wildDecision = 0;
     Record("combat_response", source, victim.id, "hit", ActionName(victim.action),
@@ -731,5 +735,6 @@ void WorldSociety::ResetWildlifeTargets()
         }
         n.wildTarget = -1;
         n.wildDecision = 0;
+        n.wildlifeSkill = false;
     }
 }

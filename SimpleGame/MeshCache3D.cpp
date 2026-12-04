@@ -31,6 +31,11 @@ int MeshCache3D::Find(const std::string& name) const
     return resources ? resources->Find(name) : -1;
 }
 
+bool MeshCache3D::HasClip(int model, const std::string& name) const
+{
+    return resources && resources->HasClip(model, name);
+}
+
 int MeshCache3D::PropModel(const std::string& id, int fallback) const
 {
     return resources->PropModel(id, fallback);

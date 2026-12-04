@@ -113,6 +113,7 @@
     X(ViewWidth, viewport_width_pixels)                                                            \
     X(ViewHeight, viewport_height_pixels)                                                          \
     X(MsaaSamples, msaa_sample_count)                                                              \
+    X(BloomPixels, postprocess_bloom_pixel_count)                                                  \
     X(TargetBytes, render_target_estimated_bytes)                                                  \
     X(VertexCapacity, cpu_vertex_buffer_capacity_bytes)                                            \
     X(MapWidth, map_width_tiles)                                                                   \
@@ -163,7 +164,10 @@
     X(StoryDecisions, narrative_decision_count)                                                    \
     X(World3D, cpu_world_3d_ms)                                                                    \
     X(Shadow3D, cpu_shadow_3d_submit_ms)                                                           \
+    X(World3DEffectSubmit, cpu_world_3d_vfx_submit_ms)                                             \
     X(World3DInstances, world_3d_instance_count)                                                   \
+    X(World3DEffectInstances, world_3d_vfx_instance_count)                                         \
+    X(World3DEffectLights, world_3d_vfx_light_count)                                               \
     X(World3DTriangles, world_3d_submitted_triangle_count)                                         \
     X(World3DShadowInstances, world_3d_shadow_instance_count)                                      \
     X(World3DSmallLod, world_3d_small_lod_count)                                                   \

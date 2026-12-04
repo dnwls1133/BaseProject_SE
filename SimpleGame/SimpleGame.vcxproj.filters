@@ -24,6 +24,8 @@
     <ClInclude Include="Math3D.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="WorldRenderer3D.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="WorldShaders3D.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="WorldEffects3D.h"><Filter>헤더 파일</Filter></ClInclude>
+    <ClInclude Include="SkillVisuals.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="MeshCache3D.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="Platform.h"><Filter>헤더 파일</Filter></ClInclude>
     <ClInclude Include="ResourceLibrary3D.h"><Filter>헤더 파일</Filter></ClInclude>
@@ -103,6 +105,8 @@
     <ClCompile Include="SocietyFactions.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="SocietyAI.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="LevelOne.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="LevelOneSkills.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="SkillVisuals.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="ModelCache.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="RandomLevelMap.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="VillageArt.cpp"><Filter>소스 파일</Filter></ClCompile>

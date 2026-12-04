@@ -69,6 +69,9 @@ class WorldSociety
 
     struct Npc
     {
+        static constexpr float AttackEffectSeconds = .55f;
+        static constexpr float LeapLandingTolerance = .55f;
+
         std::string id, name, role, goal;
         int faction = -1, home = 0, region = 0;
         ModelId model = ModelId::Pilgrim;
@@ -98,7 +101,14 @@ class WorldSociety
         std::uint64_t attackAttempts = 0, attackHits = 0, attackMisses = 0;
         float damageDealt = 0;
         std::string lastAttack;
-        // Authored combat class; committed attack geometry is independent of target movement.
+        // Signature comes from the authored unit and its stable identity.
+        int signatureAttack = 0;
+        int weaponAttack = 0; // Physical fallback when the signature is a spell.
+        std::array<int, 4> spellRoster{};
+        int spellCount = 0;
+        float signatureStyle = .5f;
+        bool wildlifeSkill = false;
+        // Committed attack geometry is independent of target movement.
         int combatClass = 0, attackPattern = 0, attackSequence = 0;
         int courierStop = 0;
         float courierPause = 0;
@@ -109,19 +119,13 @@ class WorldSociety
         {
             return health > 0;
         }
-    };
 
-    struct Contamination
-    {
-        float density = 0, scar = 0, fire = 0;
-
-        bool ShowsSpores() const
+        bool ShowingSkill() const
         {
-            return density >= .015f && scar <= 0;
+            return signatureAttack > 0 && attackPattern > 0 &&
+                   (effectTime > 0 || (windup > 0 && (wildTarget < 0 || wildlifeSkill)));
         }
     };
-
-    const Contamination* ContaminationAt(float x, float y) const;
 
     bool HasConflict() const
     {
@@ -138,27 +142,54 @@ class WorldSociety
 
     std::string CourierDestination(int index) const;
 
-    const std::vector<Contamination>& ContaminationCells() const
-    {
-        return contamination;
-    }
-
-    int ContaminationWidth() const
-    {
-        return contaminationWidth;
-    }
-
-    float ContaminationCellSize() const
-    {
-        return conflictCell;
-    }
-
     const char* AttackPatternName(int pattern) const;
+    std::string AttackTechniqueName(const Npc& npc, int pattern) const;
 
-    float AttackRadius(int pattern) const
+    enum class AttackShape
     {
-        return conflictAttacks[pattern].radius;
-    }
+        Area,
+        Line,
+        Cone,
+        Nova
+    };
+
+    struct ConflictAttack
+    {
+        float range = 2, radius = 1, windup = 1, cooldown = 2, damage = 1;
+        std::string spellName;
+        Color spellColor{1, 1, 1};
+        int visual = 0;
+        AttackShape shape = AttackShape::Area;
+
+        float CastRange() const
+        {
+            return shape == AttackShape::Nova && radius < range ? radius : range;
+        }
+    };
+
+    const ConflictAttack* NpcMagic(int pattern) const;
+    int ChooseConflictAttack(const Npc& npc, Point goal, const RandomLevelMap& map) const;
+    bool CanBeginConflictAttack(const Npc& npc, int pattern, Point goal,
+                                const RandomLevelMap& map) const;
+    void BeginConflictAttack(Npc& npc, int pattern, Point goal);
+    bool AdvanceConflictAttack(Npc& npc, float dt, const RandomLevelMap& map) const;
+    float ConflictAttackDamage(const Npc& npc) const;
+
+    struct AttackFootprint
+    {
+        Point origin, center, forward;
+        float range, radius, rear;
+        AttackShape shape;
+        bool landed;
+
+        bool IsDirectional() const;
+        float HalfWidthAt(float distance) const;
+        Point ToWorld(float distance, float lateral) const;
+        bool Contains(Point point) const;
+        bool CanDamage(Point point, const RandomLevelMap& map) const;
+    };
+
+    AttackFootprint ConflictFootprint(const Npc& npc) const;
 
     struct Faction
     {
@@ -525,36 +556,23 @@ class WorldSociety
 
   private:
     static constexpr int MaxNpcCount = 160;
-    struct CellBounds
-    {
-        int left, top, right, bottom;
-    };
-    CellBounds ContaminationBounds(Point center, float radius) const;
-    struct ConflictAttack
-    {
-        float range = 2, radius = 1, windup = 1, cooldown = 2, damage = 1;
-    };
-
-    std::array<ConflictAttack, 8> conflictAttacks;
+    static constexpr int FirstMagicPattern = 8;
+    static constexpr int LastMagicPattern = 31;
+    std::array<ConflictAttack, LastMagicPattern + 1> conflictAttacks;
+    const ConflictAttack* FindConflictAttack(int pattern) const;
     std::map<int, std::vector<int>> courierRoutes;
     bool NewsContact(int from, int to, const RandomLevelMap& map) const;
     void ExchangeNews(WorldSimulation& world, const RandomLevelMap& map);
     bool TickCourier(int index, float dt, WorldSimulation& world, const RandomLevelMap& map);
     bool conflictEnabled = false;
     int worldWidth = 0, worldHeight = 0;
-    int hiveFaction = -1, knightFaction = -1, contaminationWidth = 0;
-    float conflictCell = 4, conflictClock = 0, spreadRate = .08f, scarSeconds = 35;
-    std::vector<Contamination> contamination;
+    int hiveFaction = -1, knightFaction = -1;
+    int legacyWarCellCount = 0;
+    float legacyWarScarSeconds = 0;
     std::vector<int> conflictObjectives;
-    std::vector<Contamination> contaminationNext;
-    std::vector<unsigned char> contaminationStand, contaminationEdges;
-    std::vector<std::vector<int>> contaminationRegions;
-    void PrepareConflictTopology(const RandomLevelMap& map);
     void LoadConflict(const std::string& root, const std::string& file, const LevelData& level);
-    void TickContamination(float dt, WorldSimulation& world, const RandomLevelMap& map);
     bool TickConflictActor(int index, float dt, WorldSimulation& world, const RandomLevelMap& map,
                            Point player);
-    void BurnContamination(Point center, float radius, int actor);
     void WriteConflict(std::ostream& out) const;
     bool ReadConflict(const std::string& command, ContentData::Row& row);
     void FinishConflictRestore() const;
@@ -686,6 +704,7 @@ class WorldSociety
     int conversationNpc = -1;
     float conversationTime = 0;
     std::vector<bool> restoredNpcs, restoredRegions;
+    std::vector<bool> restoredWarCells;
     bool restoredState = false;
     std::set<std::string> restoreSeen;
     std::uint32_t Random();
@@ -693,7 +712,7 @@ class WorldSociety
                          const std::string& target, const std::string& before,
                          const std::string& after, const std::string& reason,
                          std::uint64_t cause = 0);
-    std::vector<int> Nearby(const Npc& npc) const;
+    std::vector<int> Nearby(const Npc& npc, float range = 0) const;
     float Trust(int from, int to) const;
     void Relate(int from, int to, float trust, float fear, const std::string& reason,
                 std::uint64_t cause = 0);

@@ -57,9 +57,12 @@ bool LevelOne::PlaceWildernessEnemy(Enemy& enemy, bool relocating)
         enemy.health = enemy.maximumHealth = enemy.type.health;
         enemy.respawnRemaining = enemy.collapse = enemy.windup = enemy.flash = 0;
         enemy.movement = enemy.strikeTime = enemy.yaw = 0;
+        enemy.attackPattern = -1;
         enemy.targetKind = 0;
         enemy.targetIndex = -1;
-        enemy.decisionTime = float(PopulationRandom() % 10) * .05f;
+        const int stagger = int(PopulationRandom() % 10);
+        enemy.decisionTime = float(stagger) * .05f;
+        enemy.nextAttack = stagger % (int(enemy.type.attacks.size()) + 1);
         enemy.cooldown = .5f;
         enemy.SetActive(true);
         enemy.SetVisible(true);
@@ -202,6 +205,7 @@ void LevelOne::BuildWildernessPopulation()
         enemy.health = enemy.maximumHealth = enemy.type.health;
         enemy.phase = float(PopulationRandom() % 100);
         enemy.decisionTime = float(i % 10) * .05f;
+        enemy.nextAttack = int(enemy.phase) % (int(enemy.type.attacks.size()) + 1);
         enemies.push_back(enemy);
     }
 }

@@ -7,7 +7,7 @@ class Terrain3D
 {
   public:
     static float Height(float x, float z);
-    void Reset(const std::shared_ptr<SurfaceSet3D>& surfaces, bool dynamicContamination);
+    void Reset(const std::shared_ptr<SurfaceSet3D>& surfaces, bool useContaminatedSoil);
     void Draw(Renderer& renderer, const RandomLevelMap& map);
 
   private:

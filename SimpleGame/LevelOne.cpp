@@ -19,7 +19,16 @@ constexpr float MinimapHeaderHeight = 32;
 constexpr float MinimapWidth = MinimapSize + MinimapPadding * 2;
 constexpr float MinimapHeight = MinimapHeaderHeight + MinimapSize + 30;
 constexpr float PlayerAttackAlignment = .15f;
+constexpr float PlayerHitDuration = .27f;
+constexpr int PlayerComboLength = 3;
+constexpr const char* PlayerAttackClips[PlayerComboLength] = {
+    "PilgrimCleave", "PilgrimBackhand", "PilgrimOverhead"};
 constexpr float LoreReadDistance = 2.4f;
+constexpr float Pi = 3.1415927f;
+constexpr float SweepRadius = .78f;
+constexpr float RingOuterRadius = .88f;
+constexpr float StepSpacing = .64f;
+constexpr float WaterStepLifetime = .48f;
 
 std::string PositionLabel(int x, int y)
 {
@@ -110,6 +119,12 @@ bool LevelOne::Start(const std::string& dataDirectory, const std::string& levelF
         }
         modelCache.Initialize(dataDirectory);
         meshCache3D.Load(dataDirectory);
+        playerCombatModel = meshCache3D.Find("ResourceDuelist");
+        for (const char* clip : PlayerAttackClips)
+        {
+            ContentData::Require(meshCache3D.HasClip(playerCombatModel, clip),
+                                 std::string("Data/Resources: missing player attack clip ") + clip);
+        }
         contentRoot = dataDirectory;
         worldFile = entry;
         if (!Generate())
@@ -165,6 +180,25 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     try
     {
         nextContent.Load(contentRoot, worldFile, modelCache);
+        for (const auto& enemy : nextContent.enemies)
+        {
+            ContentData::Require(
+                enemy.strikeClip.empty() ||
+                    meshCache3D.HasClip(static_cast<int>(enemy.model), enemy.strikeClip),
+                "Data/Resources: missing " + enemy.id + " attack clip " + enemy.strikeClip);
+            for (const auto& attack : enemy.attacks)
+            {
+                ContentData::Require(meshCache3D.HasClip(static_cast<int>(enemy.model), attack.clip),
+                                     "Data/Resources: missing " + enemy.id + " attack clip " +
+                                         attack.clip + " for " + attack.id);
+            }
+        }
+        for (const auto& skill : nextContent.playerSkills)
+        {
+            ContentData::Require(skill.id.empty() ||
+                                     meshCache3D.HasClip(playerCombatModel, skill.clip),
+                                 "Data/Resources: missing skill animation " + skill.clip);
+        }
         ContentData::Require(stats.level <= nextContent.rules.maximumLevel,
                              "growth limit below current level");
         nextSimulation.Load(contentRoot, nextContent.simulationFile, nextContent.regions,
@@ -197,7 +231,7 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     map = std::move(nextMap);
     simulation = std::move(nextSimulation);
     society = std::move(nextSociety);
-    terrain3D.Reset(meshCache3D.Surfaces(), society.HasConflict());
+    terrain3D.Reset(meshCache3D.Surfaces(), !society.HasConflict());
     society.ResetWildlifeTargets();
     BuildMinimapBackground();
     stats.rules = content.rules;
@@ -213,6 +247,8 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     numbers.clear();
     attackTime = attackCooldown = hurtTime = 0;
     phase = movement = 0;
+    ResetPlayerMotion();
+    ResetPlayerSkills();
     paused = statPanel = false;
     stats.health = stats.MaximumHealth();
     stats.potions = std::max(stats.potions, stats.rules.minimumPotions);
@@ -262,6 +298,7 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
             enemy.decisionTime = static_cast<float>(enemies.size() % 10) * .05f;
             enemy.maximumHealth = enemy.health = enemy.type.health;
             enemy.phase = static_cast<float>(random() % 100);
+            enemy.nextAttack = int(enemy.phase) % (int(enemy.type.attacks.size()) + 1);
             enemies.push_back(enemy);
             ++count;
         }
@@ -385,6 +422,16 @@ void LevelOne::Key(unsigned char key, bool down)
         }
         return;
     }
+    if (key == '[' || key == ']')
+    {
+        skillPage = (skillPage + (key == ']' ? 1 : skillPageCount - 1)) % skillPageCount;
+        return;
+    }
+    if (key >= '1' && key < '1' + LevelData::PlayerSkillsPerPage)
+    {
+        TryPlayerSkill(skillPage * LevelData::PlayerSkillsPerPage + key - '1');
+        return;
+    }
     if (key == 'e')
     {
         Interact();
@@ -450,6 +497,8 @@ void LevelOne::Kill(Enemy& enemy, bool playerCredit)
     enemy.respawnRemaining = enemy.wilderness ? content.respawnSeconds : 0;
     enemy.health = 0;
     enemy.windup = 0;
+    enemy.strikeTime = 0;
+    enemy.attackPattern = -1;
     society.MonsterKilled(map.DistrictAt(static_cast<int>(enemy.x), static_cast<int>(enemy.y)).id,
                           playerCredit);
     if (!playerCredit)
@@ -467,8 +516,15 @@ void LevelOne::Kill(Enemy& enemy, bool playerCredit)
     }
 }
 
+LevelOne::PlayerAttackShape LevelOne::PlayerStrikeShape() const
+{
+    return attackStep == 2 ? PlayerAttackShape{stats.rules.attackRange * 1.16f, .78f}
+                           : PlayerAttackShape{stats.rules.attackRange, PlayerAttackAlignment};
+}
+
 void LevelOne::Attack()
 {
+    const auto shape = PlayerStrikeShape();
     // Hive units are ordinary hostiles; X is still required to attack inhabitants.
     if (keys['x'] || society.HasConflict())
     {
@@ -483,8 +539,7 @@ void LevelOne::Attack()
             const float distance = std::hypot(dx, dy);
             const float alignment =
                 distance > .01f ? (dx * attackAimX + dy * attackAimY) / distance : 1;
-            if (npc.Alive() && distance <= stats.rules.attackRange &&
-                alignment >= PlayerAttackAlignment &&
+            if (npc.Alive() && distance <= shape.reach && alignment >= shape.alignment &&
                 map.Visible(player.x, player.y, npc.x, npc.y))
             {
                 society.PlayerAttack(static_cast<int>(i), stats.Attack(), simulation);
@@ -501,20 +556,46 @@ void LevelOne::Attack()
         float dx = enemy.x - player.x, dy = enemy.y - player.y;
         float distance = std::hypot(dx, dy);
         float alignment = distance > .01f ? (dx * attackAimX + dy * attackAimY) / distance : 1;
-        if (distance <= stats.rules.attackRange && alignment >= PlayerAttackAlignment &&
+        if (distance <= shape.reach && alignment >= shape.alignment &&
             map.Visible(player.x, player.y, enemy.x, enemy.y))
         {
-            int damage = std::max(1, stats.Attack() - enemy.type.defense);
-            enemy.health = std::max(0, enemy.health - damage);
-            enemy.flash = .18f;
-            enemy.cooldown = std::max(enemy.cooldown, .4f);
-            SpawnNumber(enemy.x, enemy.y, .8f, std::to_string(damage), false);
-            if (enemy.health == 0)
-            {
-                Kill(enemy);
-            }
+            StrikeEnemy(enemy, stats.Attack());
         }
     }
+}
+
+void LevelOne::StrikeEnemy(Enemy& enemy, int power)
+{
+    const int damage = std::max(1, power - enemy.type.defense);
+    enemy.health = std::max(0, enemy.health - damage);
+    enemy.flash = .18f;
+    enemy.cooldown = std::max(enemy.cooldown, .4f);
+    SpawnNumber(enemy.x, enemy.y, .8f, std::to_string(damage), false);
+    if (enemy.health == 0)
+    {
+        Kill(enemy);
+    }
+}
+
+bool LevelOne::DamagePlayer(int power)
+{
+    if (power <= 0 || hurtTime > 0 || stats.health <= 0)
+    {
+        return false;
+    }
+    const int incoming = std::max(1, power - stats.Defense());
+    const float multiplier = wardTime > 0 ? 1 - wardReduction : 1.f;
+    const int damage = std::max(1, static_cast<int>(std::lround(incoming * multiplier)));
+    stats.health = std::max(0, stats.health - damage);
+    if (stats.health == 0)
+    {
+        playerCast = {};
+        wardTime = wardReduction = 0;
+    }
+    hurtTime = stats.rules.invulnerability;
+    hitReactionTime = PlayerHitDuration;
+    SpawnNumber(player.x, player.y, .8f, "-" + std::to_string(damage), false);
+    return true;
 }
 
 void LevelOne::Interact()
@@ -652,14 +733,7 @@ void LevelOne::Update(float dt)
         Notify("대화가 끝났습니다. 상대는 자신의 행동을 이어갑니다.");
     }
     PublishMonitoring(dt);
-    const int socialDamage = society.TakePlayerDamage();
-    if (socialDamage > 0 && hurtTime <= 0)
-    {
-        const int damage = std::max(1, socialDamage - stats.Defense());
-        stats.health = std::max(0, stats.health - damage);
-        hurtTime = stats.rules.invulnerability;
-        SpawnNumber(player.x, player.y, .8f, "-" + std::to_string(damage), false);
-    }
+    DamagePlayer(society.TakePlayerDamage());
     autosaveTime += dt;
     if (autosaveAllowed && autosaveTime >= 60)
     {
@@ -717,108 +791,59 @@ void LevelOne::Render(Renderer& r)
 void LevelOne::DrawGround(Renderer& r)
 {
     terrain3D.Draw(r, map);
-    const auto& cells = society.ContaminationCells();
-    const int width = society.ContaminationWidth();
-    const float size = society.ContaminationCellSize();
-    if (!width)
+}
+
+void LevelOne::DrawAtmosphere(Renderer& r)
+{
+    for (const auto& step : waterSteps)
     {
-        return;
-    }
-    // The terrain CallbackActor owns this pass. Only visible vicinity is submitted;
-    // simulation continues over the whole map, independent of this rendering bound.
-    const int height = int(cells.size()) / width;
-    const int x0 = std::max(0, int((cx - 40) / size));
-    const int x1 = std::min(width - 1, int((cx + 40) / size));
-    const int y0 = std::max(0, int((cy - 40) / size));
-    const int y1 = std::min(height - 1, int((cy + 40) / size));
-    for (int y = y0; y <= y1; ++y)
-    {
-        for (int x = x0; x <= x1; ++x)
+        if (step.remaining <= 0)
         {
-            const auto& cell = cells[y * width + x];
-            const bool spores = cell.ShowsSpores();
-            if (!spores && cell.fire <= 0)
+            continue;
+        }
+        const float remaining = step.remaining / WaterStepLifetime;
+        const float progress = 1 - remaining;
+        DrawGroundRing(r, step.position, .34f, Color(.42f, .81f, .94f, .46f * remaining),
+                       progress, .09f);
+        if (progress < .36f)
+        {
+            const float rise = progress / .36f;
+            for (float side : {-1.f, 1.f})
             {
-                continue;
-            }
-            const float centerX = (x + .5f) * size;
-            const float centerZ = (y + .5f) * size;
-            const int parts = spores ? 4 : 2;
-            for (int part = 0; part < parts; ++part)
-            {
-                const float angle = part * 1.5708f + float((x * 13 + y * 7) % 11) * .13f;
-                const float spread = size * (.12f + .13f * (part % 2));
-                const float px = centerX + std::cos(angle) * spread;
-                const float pz = centerZ + std::sin(angle) * spread;
-                if (!map.CanStand(px, pz))
-                {
-                    continue;
-                }
-                if (spores)
-                {
-                    const float coverage = std::min(1.f, .15f + cell.density * 1.5f);
-                    const float radius = size * (.20f + .025f * (part % 3)) * coverage;
-                    const float wobble = .88f + .12f * std::sin(time * .9f + part + x * .7f + y);
-                    r.Submit3D(1,
-                               Mat4::Translation({px, Terrain3D::Height(px, pz) + .025f, pz}) *
-                                   Mat4::Rotation({0, 1, 0}, angle) *
-                                   Mat4::Scale({radius * 1.35f * wobble, .018f, radius * .62f}),
-                               Color(.24f, .045f, .105f), Material::Organic);
-                }
-                if (cell.fire > 0 && part < 2)
-                {
-                    const float flamePhase = time * 7.f + x * 1.7f + y * 2.3f + part;
-                    const float flameHeight = .38f + .13f * (1.f + std::sin(flamePhase));
-                    const float flameWidth = .10f + .025f * (1.f + std::sin(flamePhase * .73f));
-                    const Vec3 flameBase{px, Terrain3D::Height(px, pz) + flameHeight * .5f, pz};
-                    r.Submit3D(3,
-                               Mat4::Translation(flameBase) *
-                                   Mat4::Rotation({0, 1, 0}, angle) *
-                                   Mat4::Scale({flameWidth, flameHeight, flameWidth}),
-                               Color(1.35f, .19f, .025f), Material::Flame);
-                    r.Submit3D(1,
-                               Mat4::Translation({px, flameBase.y - flameHeight * .2f, pz}) *
-                                   Mat4::Scale({flameWidth * .42f, flameHeight * .32f,
-                                                flameWidth * .42f}),
-                               Color(1.8f, .62f, .11f), Material::Flame);
-                }
-            }
-            const float focusX = centerX - cx;
-            const float focusZ = centerZ - cy;
-            if (cell.fire > 0 && focusX * focusX + focusZ * focusZ < 196.f)
-            {
-                r.Light3D({centerX, Terrain3D::Height(centerX, centerZ) + .45f, centerZ},
-                          Color(1.8f, .34f, .07f));
+                const Vec3 spray{step.position.x + side * std::cos(step.direction) * rise * .13f,
+                                 Terrain3D::Height(step.position.x, step.position.y) + .09f +
+                                     .22f * std::sin(rise * Pi),
+                                 step.position.y - side * std::sin(step.direction) * rise * .13f};
+                r.Effect3D(WorldEffect::Spark, ViewEffectQuad(spray, .06f, .17f, side * .35f),
+                           Color(.46f, .77f, .90f, .58f * (1 - rise)));
             }
         }
     }
 }
 
-void LevelOne::DrawAtmosphere(Renderer& r)
+void LevelOne::DrawGroundRing(Renderer& r, Point center, float radius, Color color,
+                              float progress, float width) const
 {
-    for (int i = 0; i < 56; ++i)
-    {
-        float x = cx + std::sin(i * 2.399f) * float(i % 17 + 2),
-              z = cy + std::cos(i * 2.399f) * float(i % 17 + 2);
-        float height = 1.3f + std::sin(time * .35f + i) * .9f;
-        const float drift = time * (.18f + (i % 5) * .025f) + i * .7f;
-        x += std::sin(drift) * .35f;
-        z += std::cos(drift * .83f) * .35f;
-        if (society.HasConflict())
-        {
-            const auto* cell = society.ContaminationAt(x, z);
-            if (!cell || !cell->ShowsSpores())
-            {
-                continue;
-            }
-        }
-        const float scale = .035f + (i % 4) * .006f;
-        r.Submit3D(1,
-                   Mat4::Translation({x, Terrain3D::Height(x, z) + height, z}) *
-                       Mat4::Rotation({0, 1, 0}, drift) *
-                       Mat4::Scale({scale * .65f, scale * 2.2f, scale * .55f}),
-                   Color(.42f, .25f, .19f), Material::SoftLight);
-    }
+    const float x = center.x, z = center.y;
+    const float diameter = 2 * radius / RingOuterRadius;
+    const float slopeX = Terrain3D::Height(x + .5f, z) - Terrain3D::Height(x - .5f, z);
+    const float slopeZ = Terrain3D::Height(x, z + .5f) - Terrain3D::Height(x, z - .5f);
+    Mat4 quad = Mat4::Translation({x, Terrain3D::Height(x, z) + .065f, z});
+    // Keep the horizontal hit radius while following the local terrain tangent.
+    quad.m[0] = diameter;
+    quad.m[1] = diameter * slopeX;
+    quad.m[5] = diameter * slopeZ;
+    quad.m[6] = diameter;
+    quad.m[9] = -1;
+    quad.m[10] = 0;
+    r.Effect3D(WorldEffect::Ring, quad, color, progress, width);
+}
+
+Mat4 LevelOne::ViewEffectQuad(Vec3 position, float width, float height, float roll) const
+{
+    const Vec3 view = camera3D.eye - camera3D.target;
+    return Mat4::Translation(position) * Mat4::Rotation({0, 1, 0}, std::atan2(view.x, view.z)) *
+           Mat4::Rotation({0, 0, 1}, roll) * Mat4::Scale({width, height, 1});
 }
 
 void LevelOne::DrawPlayer(Renderer& r, ActorPass pass)
@@ -833,8 +858,27 @@ void LevelOne::DrawPlayer(Renderer& r, ActorPass pass)
     pose.speed = stats.rules.moveSpeed * movement;
     pose.distance = phase / 4;
     pose.time = time;
-    pose.flash = hurtTime * .4f;
-    if (attackTime > 0)
+    pose.flash = hitReactionTime / PlayerHitDuration;
+    if (attackTime <= 0 && pose.flash <= .01f && playerTransitionDuration > 0)
+    {
+        pose.transition = playerTransition;
+        pose.transitionPhase = std::clamp(playerTransitionElapsed / playerTransitionDuration,
+                                          0.f, 1.f);
+    }
+    if (playerCast.slot >= 0)
+    {
+        const auto& skill = content.playerSkills[playerCast.slot];
+        const float elapsed = skill.Duration() - playerCast.remaining;
+        const float contact = skill.clip.compare(0, 7, "Pilgrim") == 0 ? 19.f / 31.f : .5f;
+        pose.actionClip = skill.clip.c_str();
+        pose.actionPhase = elapsed < skill.windup
+                               ? contact * elapsed / skill.windup
+                               : contact + (1 - contact) * (elapsed - skill.windup) /
+                                               skill.recovery;
+        pose.attack = .01f + .99f * (elapsed / skill.Duration());
+        pose.transition = LocomotionTransition::None;
+    }
+    else if (attackTime > 0)
     {
         const float elapsed = stats.rules.attackDuration - attackTime;
         pose.attack = elapsed < stats.rules.attackHitTime
@@ -842,43 +886,238 @@ void LevelOne::DrawPlayer(Renderer& r, ActorPass pass)
                           : .45f + .55f * (elapsed - stats.rules.attackHitTime) /
                                        std::max(.001f, stats.rules.attackDuration -
                                                            stats.rules.attackHitTime);
+        constexpr float bladeContact = 19.f / 31.f;
+        pose.actionClip = PlayerAttackClips[attackStep];
+        pose.actionPhase = pose.attack < .45f ? pose.attack / .45f * bladeContact
+                                             : bladeContact + (pose.attack - .45f) / .55f *
+                                                                  (1 - bladeContact);
+    }
+    else if (hitReactionTime > 0)
+    {
+        pose.actionClip = "Hit";
+        pose.actionPhase = 1 - hitReactionTime / PlayerHitDuration;
     }
     meshCache3D.Draw(
-        r, 0, {player.x, Terrain3D::Height(player.x, player.y), player.y},
-        attackTime > 0 ? std::atan2(-attackAimX, -attackAimY) : std::atan2(-aimX, -aimY), 1, pose);
+        r, playerCombatModel, {player.x, Terrain3D::Height(player.x, player.y), player.y},
+        attackTime > 0 ? std::atan2(-attackAimX, -attackAimY) : playerVisualYaw, 1, pose);
     if (attackTime > 0)
     {
+        const auto shape = PlayerStrikeShape();
+        const Color color = attackStep == 2   ? Color(1.45f, .44f, .16f)
+                            : attackStep == 1 ? Color(.82f, .95f, 1.27f)
+                                              : Color(1.32f, .83f, .42f);
         DrawAttackEffect(r, {player.x, Terrain3D::Height(player.x, player.y), player.y},
-                         std::atan2(-attackAimX, -attackAimY), pose.attack, stats.rules.attackRange,
-                         Color(.9f, .64f, .35f), std::acos(PlayerAttackAlignment));
+                         std::atan2(-attackAimX, -attackAimY), pose.attack, shape.reach,
+                         color, std::acos(shape.alignment), attackStep);
+    }
+    if (playerCast.slot >= 0)
+    {
+        DrawPlayerSkillEffect(r);
+    }
+    if (wardTime > 0)
+    {
+        const float alpha = std::min(.38f, wardTime * .55f);
+        DrawGroundRing(r, {player.x, player.y}, .94f, Color(.43f, .74f, 1.27f, alpha),
+                       1, .065f);
     }
 }
 
 void LevelOne::DrawAttackEffect(Renderer& r, Vec3 position, float yaw, float progress, float reach,
-                                Color color, float halfAngle)
+                                Color color, float halfAngle, int swing) const
 {
-    // A short swept ribbon shares the instance batch; it is not a separate draw call.
-    if (progress < .38f || progress > .83f)
+    if (progress < .31f || progress >= .92f)
     {
         return;
     }
-    const float sweep = std::min(1.f, (progress - .38f) / .32f);
-    for (int i = 0; i < 9; ++i)
+    const float sweep = std::min(1.f, (progress - .31f) / .32f);
+    color.a *= std::min(1.f, (.92f - progress) / .31f);
+    const float flash = std::max(0.f, 1.f - std::abs(progress - .48f) / .16f);
+    if (flash > 0)
     {
-        const float t = sweep - i * .045f;
-        if (t < 0)
+        const float energy = flash * color.a * .60f;
+        const Vec3 point = position + Vec3{-std::sin(yaw) * reach * .63f, .85f,
+                                           -std::cos(yaw) * reach * .63f};
+        r.EffectLight3D(point, Color(color.r * energy, color.g * energy, color.b * energy),
+                        2.7f);
+    }
+    const float diameter = 2 * reach / SweepRadius;
+    if (swing == 2)
+    {
+        const Mat4 vertical = Mat4::Translation(position + Vec3{0, .76f, 0}) *
+                              Mat4::Rotation({0, 1, 0}, yaw + Pi * .5f) *
+                              Mat4::Rotation({0, 0, 1}, -.74f) *
+                              Mat4::Scale({diameter, 3.45f, 1});
+        constexpr float verticalHalfAngle = .91f;
+        r.Effect3D(WorldEffect::Sweep, vertical, color, sweep, verticalHalfAngle);
+        const float tipAngle = (sweep * 2 - 1) * verticalHalfAngle;
+        const Vec3 tip = vertical.Transform({std::sin(tipAngle) * SweepRadius * .5f,
+                                             std::cos(tipAngle) * SweepRadius * .5f, 0});
+        Color glint = color;
+        glint.a *= .64f * std::min(1.f, sweep * 4);
+        r.Effect3D(WorldEffect::Spark, ViewEffectQuad(tip, .19f, .47f, -.27f), glint);
+        if (progress >= .45f)
         {
-            continue;
+            const float impact = (progress - .45f) / .47f;
+            const Point contact{position.x - std::sin(yaw) * reach * .83f,
+                                position.z - std::cos(yaw) * reach * .83f};
+            color.a *= .62f;
+            DrawGroundRing(r, contact, .62f, color, impact, .13f);
         }
-        const float angle = yaw + 3.14159f - halfAngle + t * 2 * halfAngle;
-        const Vec3 point{position.x + std::sin(angle) * reach,
-                         position.y + 1.05f + std::sin(t * 3.14159f) * .23f,
-                         position.z + std::cos(angle) * reach};
-        const float fade = (1 - i / 10.f) * std::min(1.f, (.83f - progress) * 8);
-        r.Submit3D(0,
-                   Mat4::Translation(point) * Mat4::Rotation({0, 1, 0}, angle) *
-                       Mat4::Scale({.15f * fade, .045f, .38f}),
-                   Color(color.r * fade, color.g * fade, color.b * fade), Material::SoftLight);
+        return;
+    }
+    const bool backhand = swing == 1;
+    const Mat4 horizontal = Mat4::Translation(position + Vec3{0, backhand ? 1.15f : .99f, 0}) *
+                            Mat4::Rotation({0, 1, 0}, yaw + Pi) *
+                            Mat4::Rotation({0, 0, 1}, backhand ? -.20f : .17f) *
+                            Mat4::Rotation({1, 0, 0}, Pi * .5f) *
+                            Mat4::Scale({diameter, diameter, 1});
+    r.Effect3D(WorldEffect::Sweep, horizontal, color, sweep, backhand ? -halfAngle : halfAngle);
+}
+
+void LevelOne::DrawEnemyPattern(Renderer& r, const Enemy& enemy,
+                               const EnemyAttackDefinition& attack, float remaining) const
+{
+    if (enemy.dead || (enemy.windup <= 0 && remaining <= 0))
+    {
+        return;
+    }
+    const bool striking = enemy.windup <= 0;
+    const float progress = striking ? 1 - remaining : 1 - enemy.windup / attack.windup;
+    const Point center{enemy.attackX, enemy.attackY};
+    Color tint = attack.color;
+    tint.a = striking ? remaining : .46f + .48f * progress;
+    if (striking && (attack.shape == EnemyAttackDefinition::Shape::Burst ||
+                     attack.shape == EnemyAttackDefinition::Shape::Ring ||
+                     attack.shape == EnemyAttackDefinition::Shape::Cross))
+    {
+        const float energy = remaining * remaining * 1.25f;
+        const Vec3 point{center.x, Terrain3D::Height(center.x, center.y) + .52f, center.y};
+        r.EffectLight3D(point, Color(tint.r * energy, tint.g * energy, tint.b * energy),
+                        std::clamp(attack.reach * 1.5f, 2.8f, 6.4f));
+    }
+    const float thickness = striking ? .13f : .08f;
+    auto edge = [&](Point first, Point last)
+    {
+        const float dx = last.x - first.x, dz = last.y - first.y;
+        const float length = std::hypot(dx, dz);
+        if (length < .001f)
+        {
+            return;
+        }
+        const int segments = std::max(1, int(std::ceil(length / 1.15f)));
+        const float step = 1.f / segments;
+        float startHeight = Terrain3D::Height(first.x, first.y);
+        for (int i = 0; i < segments; ++i)
+        {
+            const float end = (i + 1) * step, middle = end - step * .5f;
+            const float endHeight = Terrain3D::Height(first.x + dx * end, first.y + dz * end);
+            Mat4 quad = Mat4::Translation({first.x + dx * middle,
+                                          (startHeight + endHeight) * .5f + .10f,
+                                          first.y + dz * middle});
+            quad.m[0] = dz * thickness / length;
+            quad.m[2] = -dx * thickness / length;
+            quad.m[4] = dx * step * 1.04f;
+            quad.m[5] = (endHeight - startHeight) * 1.04f;
+            quad.m[6] = dz * step * 1.04f;
+            quad.m[9] = -1;
+            quad.m[10] = 0;
+            r.Effect3D(WorldEffect::TelegraphEdge, quad, tint, progress);
+            startHeight = endHeight;
+        }
+    };
+    auto arcPoint = [&](float angle, float radius)
+    {
+        return Point{center.x - std::sin(angle) * radius, center.y - std::cos(angle) * radius};
+    };
+    auto arc = [&](float start, float end, float radius, int segments)
+    {
+        Point previous = arcPoint(start, radius);
+        for (int i = 1; i <= segments; ++i)
+        {
+            const Point next = arcPoint(start + (end - start) * i / segments, radius);
+            edge(previous, next);
+            previous = next;
+        }
+    };
+
+    using Shape = EnemyAttackDefinition::Shape;
+    if (attack.shape == Shape::Cone)
+    {
+        const float left = enemy.yaw - attack.width, right = enemy.yaw + attack.width;
+        edge(center, arcPoint(left, attack.reach));
+        edge(center, arcPoint(right, attack.reach));
+        arc(left, right, attack.reach, 12);
+        if (striking)
+        {
+            DrawAttackEffect(r, {center.x, Terrain3D::Height(center.x, center.y), center.y},
+                             enemy.yaw, .45f + progress * .55f, attack.reach, tint, attack.width);
+        }
+        return;
+    }
+    if (attack.shape == Shape::Ring || attack.shape == Shape::Burst)
+    {
+        arc(0, 2 * Pi, attack.reach, 24);
+        if (attack.shape == Shape::Ring)
+        {
+            arc(0, 2 * Pi, attack.width, 16);
+        }
+        else if (!striking)
+        {
+            const float travel = std::clamp((progress - .35f) / .65f, 0.f, 1.f);
+            const float x = enemy.x + (center.x - enemy.x) * travel;
+            const float z = enemy.y + (center.y - enemy.y) * travel;
+            const float lift = .35f + .7f * std::sin(travel * Pi);
+            const Vec3 point{x, Terrain3D::Height(x, z) + lift, z};
+            r.Effect3D(WorldEffect::Flare, ViewEffectQuad(point, .46f, .46f), tint,
+                       progress, 6);
+        }
+        if (striking)
+        {
+            const float inner = attack.shape == Shape::Ring ? attack.width : 0.f;
+            const float radius = inner + (attack.reach - inner) * (.25f + progress * .75f);
+            DrawGroundRing(r, center, radius, tint, 1, .09f);
+            if (attack.shape == Shape::Burst)
+            {
+                const Vec3 point{center.x, Terrain3D::Height(center.x, center.y) + .40f, center.y};
+                r.Effect3D(WorldEffect::Plume, ViewEffectQuad(point, attack.reach * 2, .85f),
+                           tint, progress);
+            }
+        }
+        return;
+    }
+    auto lanePoint = [&](Point forward, float distance, float across)
+    {
+        return Point{center.x + forward.x * distance + forward.y * across,
+                     center.y + forward.y * distance - forward.x * across};
+    };
+    const float far = attack.reach, width = attack.width;
+    if (attack.shape == Shape::Cross)
+    {
+        const auto forward = attack.LaneDirection(enemy.yaw, 0);
+        const Point corners[] = {{-far, -width}, {-width, -width}, {-width, -far},
+                                 {width, -far}, {width, -width}, {far, -width},
+                                 {far, width}, {width, width}, {width, far},
+                                 {-width, far}, {-width, width}, {-far, width}};
+        Point previous = lanePoint(forward, corners[11].x, corners[11].y);
+        for (const auto& corner : corners)
+        {
+            const Point next = lanePoint(forward, corner.x, corner.y);
+            edge(previous, next);
+            previous = next;
+        }
+        return;
+    }
+    for (int lane = 0; lane < attack.LaneCount(); ++lane)
+    {
+        const auto forward = attack.LaneDirection(enemy.yaw, lane);
+        const Point nearLeft = lanePoint(forward, 0, -width);
+        const Point nearRight = lanePoint(forward, 0, width);
+        const Point farLeft = lanePoint(forward, far, -width);
+        const Point farRight = lanePoint(forward, far, width);
+        edge(nearLeft, nearRight);
+        edge(nearRight, farRight);
+        edge(farRight, farLeft);
+        edge(farLeft, nearLeft);
     }
 }
 
@@ -898,48 +1137,129 @@ void LevelOne::DrawEnemy(Renderer& r, const Enemy& enemy, ActorPass pass)
         pose.time = time;
         pose.flash = enemy.flash * 4;
         pose.collapse = enemy.collapse;
-        pose.attack = enemy.windup > 0 ? .15f + .35f * (1 - enemy.windup / enemy.WindupDuration())
-                      : enemy.strikeTime > 0 ? 1 - .5f * enemy.strikeTime / .24f
-                                             : 0;
+        const auto* pattern = enemy.Pattern();
+        const auto& clip = pattern ? pattern->clip : enemy.type.strikeClip;
+        const float recovery = enemy.RecoveryDuration();
+        constexpr float impactDuration = .24f;
+        const float recoveryPhase = 1 - std::clamp(enemy.strikeTime / recovery, 0.f, 1.f);
+        if (enemy.windup > 0)
+        {
+            const float progress = 1 - enemy.windup / enemy.WindupDuration();
+            pose.attack = .01f + .44f * progress;
+        }
+        else if (enemy.strikeTime > 0)
+        {
+            pose.attack = .45f + .55f * recoveryPhase;
+        }
+        if (!clip.empty() && pose.attack > 0)
+        {
+            const float contact = pattern ? pattern->contact : enemy.type.clipContact;
+            pose.actionClip = clip.c_str();
+            pose.actionPhase = enemy.windup > 0
+                                   ? contact * (1 - enemy.windup / enemy.WindupDuration())
+                                   : contact + (1 - contact) * recoveryPhase;
+        }
+        else if (pose.attack <= 0 && enemy.flash > 0 && !enemy.dead)
+        {
+            pose.actionClip = "Hit";
+            pose.actionPhase = 1 - enemy.flash / .18f;
+        }
         const float yaw = enemy.yaw;
-        meshCache3D.Draw(r, static_cast<int>(enemy.type.model),
-                         {enemy.x, Terrain3D::Height(enemy.x, enemy.y), enemy.y}, yaw,
+        const Vec3 position{enemy.x, Terrain3D::Height(enemy.x, enemy.y), enemy.y};
+        meshCache3D.Draw(r, static_cast<int>(enemy.type.model), position, yaw,
                          enemy.type.model == ModelId::Brute ? 1.25f : 1, pose);
         if (enemy.flash > 0)
         {
-            const float elapsed = .18f - std::min(.18f, enemy.flash);
-            for (int i = 0; i < 6; ++i)
+            const float remaining = std::min(1.f, enemy.flash / .18f);
+            const float age = 1 - remaining;
+            for (int i = 0; i < 4; ++i)
             {
-                const float angle = i * 1.0472f;
-                r.Submit3D(4,
-                           Mat4::Translation(
-                               {enemy.x + std::cos(angle) * elapsed * 3,
-                                Terrain3D::Height(enemy.x, enemy.y) + .8f + elapsed * (1 + i % 3),
-                                enemy.y + std::sin(angle) * elapsed * 3}) *
-                               Mat4::Scale({.045f, .07f, .045f}),
-                           Color(.75f, .16f, .12f), Material::SoftLight);
+                const float angle = i * Pi * .5f + yaw;
+                const float spread = .24f + age * .38f;
+                const Vec3 hit = position + Vec3{std::cos(angle) * spread,
+                                                 .86f + age * (.17f + .12f * i),
+                                                 std::sin(angle) * spread};
+                r.Effect3D(WorldEffect::Spark,
+                           ViewEffectQuad(hit, .09f, .25f, std::cos(angle) * .52f),
+                           Color(1.18f, .22f, .13f, .8f * remaining));
             }
         }
         const bool slam = enemy.type.slamRadius > 0;
-        if (!enemy.dead && (enemy.windup > 0 || (slam && enemy.strikeTime > 0)))
+        const bool pounce = enemy.type.model == ModelId::Crawler;
+        const Point center{enemy.attackX, enemy.attackY};
+        const float radius = enemy.AttackRadius();
+        const float remaining =
+            enemy.strikeTime > 0
+                ? std::clamp(1 - (recovery - enemy.strikeTime) / impactDuration, 0.f, 1.f)
+                : 0.f;
+        if (pattern)
         {
-            const bool striking = enemy.windup <= 0;
-            const float intensity = striking ? enemy.strikeTime / .24f
-                                             : 1 - .55f * enemy.windup / enemy.WindupDuration();
-            const Color tint = slam ? Color(1.3f * intensity, .36f * intensity, .09f)
-                                    : Color(.95f * intensity, .11f * intensity, .055f);
-            const float radius = enemy.AttackRadius();
-            constexpr int segments = 24;
-            for (int i = 0; i < segments; ++i)
+            DrawEnemyPattern(r, enemy, *pattern, remaining);
+            return;
+        }
+        Color tint = slam     ? Color(1.4f, .48f, .12f)
+                     : pounce ? Color(1.02f, .32f, .95f)
+                              : Color(1.16f, .25f, .12f);
+        const float flightDuration = enemy.LaunchDuration();
+        if (!enemy.dead && enemy.type.tumbleRecovery > 0 && enemy.windup > 0 &&
+            enemy.windup < flightDuration)
+        {
+            const float flight = 1 - enemy.windup / flightDuration;
+            const Vec3 trail{position.x + std::sin(yaw) * .38f,
+                             position.y + .28f + .43f * std::sin(flight * Pi),
+                             position.z + std::cos(yaw) * .38f};
+            Color streak = tint;
+            streak.a = .46f * std::sin(flight * Pi);
+            r.Effect3D(WorldEffect::Spark, ViewEffectQuad(trail, .12f, .56f, .86f), streak,
+                       flight);
+        }
+        if (!enemy.dead && (enemy.windup > 0 || (slam && remaining > 0)))
+        {
+            tint.a = enemy.windup > 0 ? 1.f - .44f * enemy.windup / enemy.WindupDuration()
+                                      : .57f * remaining;
+            DrawGroundRing(r, center, radius, tint, 1, .055f);
+        }
+        if (!enemy.dead && !enemy.type.strikeClip.empty() && remaining > 0)
+        {
+            const float impact = 1 - remaining;
+            tint.a = remaining;
+            if (slam || pounce || enemy.type.tumbleRecovery > 0)
             {
-                const float angle = i * 6.2831853f / segments;
-                const float x = enemy.attackX + std::cos(angle) * radius;
-                const float z = enemy.attackY + std::sin(angle) * radius;
-                r.Submit3D(0,
-                           Mat4::Translation({x, Terrain3D::Height(x, z) + .07f, z}) *
-                               Mat4::Rotation({0, 1, 0}, -angle) *
-                               Mat4::Scale({.08f, .05f, radius * .25f}),
-                           tint, Material::SoftLight);
+                const float impactRadius = radius * (slam ? 1.f : .70f);
+                DrawGroundRing(r, center, impactRadius, tint, impact, .11f);
+                const float energy = remaining * remaining * (slam ? .98f : .58f);
+                const Vec3 light{center.x, Terrain3D::Height(center.x, center.y) + .43f,
+                                 center.y};
+                r.EffectLight3D(light, Color(tint.r * energy, tint.g * energy, tint.b * energy),
+                                2.f + impactRadius);
+                if (enemy.type.tumbleRecovery > 0)
+                {
+                    const Vec3 dust{center.x, Terrain3D::Height(center.x, center.y) + .18f,
+                                    center.y};
+                    r.Effect3D(WorldEffect::Plume,
+                               ViewEffectQuad(dust, impactRadius * (1 + impact), .52f),
+                               Color(.51f, .35f, .25f, .46f * remaining), impact);
+                }
+            }
+            else
+            {
+                DrawAttackEffect(r, position + Vec3{0, -.24f, 0}, yaw, pose.attack,
+                                 radius * .86f, tint, .91f);
+            }
+            const int sparks = slam ? 7 : 4;
+            const float spread = radius * (.23f + .60f * impact);
+            for (int i = 0; i < sparks; ++i)
+            {
+                const float angle = pounce ? yaw + Pi + (i - 1.5f) * .45f
+                                            : yaw + i * 2 * Pi / sparks;
+                const float x = center.x + std::sin(angle) * spread;
+                const float z = center.y + std::cos(angle) * spread;
+                const float lift = (slam ? .60f : .29f) * std::sin(impact * Pi);
+                const Vec3 point{x, Terrain3D::Height(x, z) + .18f + lift, z};
+                r.Effect3D(WorldEffect::Spark,
+                           ViewEffectQuad(point, slam ? .16f : .10f, slam ? .54f : .31f,
+                                          std::sin(angle) * .72f),
+                           tint);
             }
         }
     }
@@ -998,15 +1318,6 @@ void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
         r.Light3D({prop.x, Terrain3D::Height(prop.x, prop.y) + 1.8f, prop.y},
                   prop.light.a > 0 ? prop.light : Color(1.5f, .45f, .12f));
     }
-    if (prop.type.role == "fungal")
-    {
-        const auto* cell = society.ContaminationAt(prop.x, prop.y);
-        if (!society.HasConflict() || (cell && cell->ShowsSpores()))
-        {
-            r.Light3D({prop.x, Terrain3D::Height(prop.x, prop.y) + 1, prop.y},
-                      Color(.7f, .05f, .16f));
-        }
-    }
 }
 
 void LevelOne::DrawDrop(Renderer& r, const Drop& drop)
@@ -1051,6 +1362,7 @@ void LevelOne::DrawUI(Renderer& r)
     {
         return;
     }
+    DrawPlayerSkillHud(r);
     if (noticeTime > 0)
     {
         const float available = minimap.IsVisible() ? minimap.x - 30 : r.Width() - 36.f;
@@ -1306,11 +1618,25 @@ void LevelOne::UpdatePlayer(float dt)
 {
     PROFILE_SCOPE(Player);
     hurtTime = std::max(0.f, hurtTime - dt);
+    hitReactionTime = std::max(0.f, hitReactionTime - dt);
     attackCooldown = std::max(0.f, attackCooldown - dt);
+    attackChainTime = std::max(0.f, attackChainTime - dt);
+    const bool usingSkill = playerCast.slot >= 0;
+    UpdatePlayerSkills(dt);
+    if (usingSkill)
+    {
+        movement *= std::exp(-dt * 12);
+        return;
+    }
+    for (auto& step : waterSteps)
+    {
+        step.remaining = std::max(0.f, step.remaining - dt);
+    }
     float sx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0);
     float sy = (keys['s'] ? 1.f : 0) - (keys['w'] ? 1.f : 0);
     float dx = sx + 2 * sy, dy = -sx + 2 * sy, length = std::hypot(dx, dy);
     float oldX = player.x, oldY = player.y;
+    const float previousYaw = std::atan2(-aimX, -aimY);
     if (length > 0)
     {
         aimX = dx / length;
@@ -1322,11 +1648,14 @@ void LevelOne::UpdatePlayer(float dt)
     }
     if (keys[' '] && attackCooldown <= 0)
     {
+        attackStep = attackChainTime > 0 ? (attackStep + 1) % PlayerComboLength : 0;
+        attackChainTime = stats.rules.attackCooldown + .35f;
         attackTime = stats.rules.attackDuration;
         attackCooldown = stats.rules.attackCooldown;
         attackResolved = false;
         attackAimX = aimX;
         attackAimY = aimY;
+        Profile::Event("player_attack_started", std::string("clip=") + PlayerAttackClips[attackStep]);
     }
     if (length > 0)
     {
@@ -1334,10 +1663,31 @@ void LevelOne::UpdatePlayer(float dt)
         Move(player.x, player.y, aimX * speed * dt, aimY * speed * dt);
     }
     float moved = std::hypot(player.x - oldX, player.y - oldY);
-    movement += ((moved > .001f ? 1.f : 0.f) - movement) * (1 - std::exp(-dt * 12));
+    const bool moving = moved > .001f;
+    movement += ((moving ? 1.f : 0.f) - movement) * (1 - std::exp(-dt * 12));
     phase += moved * 4;
+    if (moving)
+    {
+        const float oldTravel = stepTravel;
+        stepTravel += moved;
+        if (stepTravel >= StepSpacing)
+        {
+            stepTravel = std::fmod(stepTravel, StepSpacing);
+            const float t = std::clamp((StepSpacing - oldTravel) / moved, 0.f, 1.f);
+            const float stepX = player.x - oldX, stepZ = player.y - oldY;
+            const float side = (nextWaterStep % 2 == 0 ? -.10f : .10f) / moved;
+            const Point foot{oldX + stepX * t - stepZ * side, oldY + stepZ * t + stepX * side};
+            if (map.Tile(int(std::floor(foot.x)), int(std::floor(foot.y))) == 2)
+            {
+                waterSteps[nextWaterStep] = {foot, std::atan2(-stepX, -stepZ), WaterStepLifetime};
+                nextWaterStep = (nextWaterStep + 1) % waterSteps.size();
+            }
+        }
+    }
     if (attackTime > 0)
     {
+        playerVisualYaw = std::atan2(-attackAimX, -attackAimY);
+        playerTransition = LocomotionTransition::None;
         attackTime = std::max(0.f, attackTime - dt);
         if (!attackResolved && attackTime <= stats.rules.attackDuration - stats.rules.attackHitTime)
         {
@@ -1345,6 +1695,49 @@ void LevelOne::UpdatePlayer(float dt)
             Attack();
         }
     }
+    else
+    {
+        constexpr float turn = 6.2831853f;
+        const float desiredYaw = std::atan2(-aimX, -aimY);
+        const float inputTurn = std::remainder(desiredYaw - previousYaw, turn);
+        const float visualTurn = std::remainder(desiredYaw - playerVisualYaw, turn);
+        playerVisualYaw =
+            std::remainder(playerVisualYaw + std::clamp(visualTurn, -dt * 11, dt * 11), turn);
+        playerTransitionElapsed += dt;
+        if (playerTransitionElapsed >= playerTransitionDuration)
+        {
+            playerTransition = LocomotionTransition::None;
+        }
+        if (std::abs(inputTurn) >= 1.f && std::abs(inputTurn) <= 2.25f && length > 0)
+        {
+            playerTransition = inputTurn > 0 ? LocomotionTransition::TurnLeft
+                                             : LocomotionTransition::TurnRight;
+            playerTransitionDuration = .26f;
+            playerTransitionElapsed = 0;
+        }
+        else if (moving != playerWasMoving)
+        {
+            playerTransition = moving ? LocomotionTransition::StartRun
+                                      : LocomotionTransition::StopRun;
+            playerTransitionDuration = moving ? .29f : .24f;
+            playerTransitionElapsed = 0;
+        }
+    }
+    playerWasMoving = moving;
+}
+
+void LevelOne::ResetPlayerMotion()
+{
+    playerVisualYaw = attackTime > 0 ? std::atan2(-attackAimX, -attackAimY)
+                                    : std::atan2(-aimX, -aimY);
+    playerTransition = LocomotionTransition::None;
+    playerTransitionElapsed = playerTransitionDuration = 0;
+    playerWasMoving = movement > .5f;
+    waterSteps = {};
+    nextWaterStep = 0;
+    stepTravel = 0;
+    attackStep = 0;
+    attackChainTime = hitReactionTime = 0;
 }
 
 void LevelOne::BuildScene()
@@ -1393,9 +1786,18 @@ void LevelOne::BuildScene()
         const float scale = enemy.type.model == ModelId::Brute ? 1.25f : 1.f;
         enemy.bounds3DMin = minimum * scale;
         enemy.bounds3DMax = maximum * scale;
-        const float effectExtent = enemy.AttackRadius() + (enemy.type.slamRadius > 0
-                                                                ? 0
-                                                                : enemy.type.range * .5f);
+        const float extentOffset = enemy.type.tumbleRecovery > 0
+                                       ? enemy.type.lungeDistance
+                                       : (enemy.type.slamRadius > 0 ? 0 : enemy.type.range * .5f);
+        float effectExtent = enemy.AttackRadius() + extentOffset;
+        for (const auto& attack : enemy.type.attacks)
+        {
+            const float extent = attack.shape == EnemyAttackDefinition::Shape::Burst
+                                     ? attack.maxDistance + attack.reach
+                                     : attack.reach + attack.width;
+            effectExtent = std::max(effectExtent, extent + .15f);
+        }
+        enemy.bounds3DMin.y = std::min(enemy.bounds3DMin.y, -2.f);
         enemy.bounds3DMin.x = std::min(enemy.bounds3DMin.x, -effectExtent);
         enemy.bounds3DMin.z = std::min(enemy.bounds3DMin.z, -effectExtent);
         enemy.bounds3DMax.x = std::max(enemy.bounds3DMax.x, effectExtent);

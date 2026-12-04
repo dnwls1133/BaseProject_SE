@@ -16,6 +16,7 @@ class ResourceLibrary3D
 
     void Load(const std::string& root);
     int Find(const std::string& name) const;
+    bool HasClip(int model, const std::string& name) const;
     int PropModel(const std::string& id, int fallback) const;
 
     std::shared_ptr<SurfaceSet3D> Surfaces() const
@@ -42,6 +43,7 @@ class ResourceLibrary3D
         std::shared_ptr<Geometry3D> geometry;
         std::vector<Clip> clips;
         int bones = 1;
+        int detailVariant = -1;
         float walkDistance = 1.3f, runDistance = 2.5f;
     };
 
@@ -65,5 +67,7 @@ class ResourceLibrary3D
     std::shared_ptr<SurfaceSet3D> surfaces;
     std::string loadedRoot;
     Asset ReadAsset(const std::string& path, const std::string& id) const;
-    Vec3 Animation(const Asset& asset, const Prefab& prefab, const Pose3D& pose, float scale) const;
+    std::shared_ptr<Geometry3D> ReadDetail(const std::string& path, const Asset& base) const;
+    Vec3 Animation(const Asset& asset, const Prefab& prefab, const Pose3D& pose, float scale,
+                   float& rootYaw) const;
 };

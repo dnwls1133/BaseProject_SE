@@ -37,6 +37,23 @@ enum class Material
     Metal = 12
 };
 
+// These values select the procedural masks in WorldEffects3D::Fragment.
+enum class WorldEffect
+{
+    Sweep,
+    Ring,
+    Spark,
+    Plume,
+    Beam,
+    Arc,
+    Sigil,
+    Shard,
+    Flare,
+    Shell,
+    Fault,
+    TelegraphEdge
+};
+
 class WorldRenderer3D;
 struct Geometry3D;
 
@@ -106,10 +123,14 @@ class Renderer
         return camera;
     }
 
+    bool NearModelDetail(const Mat4& transform) const;
     void Submit3D(int shape, const Mat4& matrix, Color color, Material material);
     void Submit3D(const std::shared_ptr<Geometry3D>& geometry);
     void Submit3D(const std::shared_ptr<Geometry3D>& geometry, const Mat4& transform, Color tint,
                   Vec3 animation = {-1, 0, 0});
+    void Effect3D(WorldEffect kind, const Mat4& transform, Color color, float phase = 0.f,
+                  float parameter = 0.f);
+    void EffectLight3D(Vec3 position, Color color, float radius);
     void Light3D(Vec3 position, Color color);
     void FinishScene();
     void Flush(Profile::Metric reason = Profile::Metric::FlushOther);

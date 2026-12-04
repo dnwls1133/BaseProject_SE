@@ -6,6 +6,7 @@
 #include "Scene.h"
 #include "WorldSimulation.h"
 #include "WorldSociety.h"
+#include <array>
 #include <list>
 #include <map>
 #include <utility>
@@ -75,6 +76,7 @@ class LevelOne
 
         LevelOne* owner;
         std::size_t index;
+        Vec3 modelBoundsMin{}, modelBoundsMax{};
 
       protected:
         void OnUpdate(float dt) override
@@ -109,10 +111,17 @@ class LevelOne
         float cooldown = 0, windup = 0, flash = 0, phase = 0;
         float attackX = 0, attackY = 0;
         float movement = 0, facing = 1, strikeTime = 0, collapse = 0;
+        int attackPattern = -1, nextAttack = 0;
+
+        const EnemyAttackDefinition* Pattern() const
+        {
+            return attackPattern >= 0 ? &type.attacks[attackPattern] : nullptr;
+        }
 
         float WindupDuration() const
         {
-            return type.windup;
+            const auto* pattern = Pattern();
+            return pattern ? pattern->windup : type.windup;
         }
 
         float AttackRadius() const
@@ -120,12 +129,26 @@ class LevelOne
             return type.slamRadius > 0 ? type.slamRadius : type.range;
         }
 
+        float RecoveryDuration() const
+        {
+            if (const auto* pattern = Pattern())
+            {
+                return pattern->recovery;
+            }
+            return type.tumbleRecovery > 0 ? type.tumbleRecovery : .24f;
+        }
+
+        float LaunchDuration() const
+        {
+            return WindupDuration() * (type.tumbleRecovery > 0 ? .56f : .28f);
+        }
+
       protected:
         void OnUpdate(float dt) override
         {
             const float oldX = x, oldY = y;
             owner->UpdateEnemy(*this, dt);
-            if (std::hypot(x - oldX, y - oldY) > .001f)
+            if (windup <= 0 && strikeTime <= 0 && std::hypot(x - oldX, y - oldY) > .001f)
             {
                 yaw = std::atan2(oldX - x, oldY - y);
             }
@@ -221,6 +244,7 @@ class LevelOne
 
     ModelCache modelCache;
     MeshCache3D meshCache3D;
+    int playerCombatModel = -1;
     Terrain3D terrain3D;
     Camera3D camera3D;
     RandomLevelMap map;
@@ -239,7 +263,10 @@ class LevelOne
     std::uint64_t monitorSequence = 0;
     void PublishMonitoring(float dt);
     void DrawAttackEffect(Renderer& renderer, Vec3 position, float yaw, float progress, float reach,
-                          Color color, float halfAngle = 1.05f);
+                          Color color, float halfAngle = 1.05f, int swing = 0) const;
+    void DrawGroundRing(Renderer& renderer, Point center, float radius, Color color,
+                        float progress, float width) const;
+    Mat4 ViewEffectQuad(Vec3 position, float width, float height, float roll = 0) const;
     void UpdateCitizen(Citizen& citizen, float dt);
     std::vector<Point> wildernessSpawns;
     std::uint32_t populationRandomState = 1;
@@ -258,6 +285,7 @@ class LevelOne
                                                std::uint32_t seed) const;
     void UpdateRespawns(float dt);
     void DrawCitizen(Renderer& renderer, const Citizen& citizen, ActorPass pass);
+    void DrawCitizenSkill(Renderer& renderer, const WorldSociety::Npc& npc) const;
     int CitizenModel(const WorldSociety::Npc& npc) const;
     void DrawSocietyUI(Renderer& renderer);
     std::vector<std::string> TradeJournal() const;
@@ -288,7 +316,37 @@ class LevelOne
     void SpawnNumber(float x, float y, float remaining, const std::string& text, bool reward);
     float cx = 0, cy = 0, time = 0, phase = 0, movement = 0;
     float aimX = .7071f, aimY = .7071f, facing = 1;
+    float playerVisualYaw = 0;
+    float playerTransitionElapsed = 0, playerTransitionDuration = 0;
+    LocomotionTransition playerTransition = LocomotionTransition::None;
+    bool playerWasMoving = false;
+    struct WaterStep
+    {
+        Point position{};
+        float direction = 0;
+        float remaining = 0;
+    };
+    std::array<WaterStep, 8> waterSteps{};
+    std::size_t nextWaterStep = 0;
+    float stepTravel = 0;
     float attackTime = 0, attackCooldown = 0, hurtTime = 0;
+    float attackChainTime = 0, hitReactionTime = 0;
+    struct PlayerSkillCast
+    {
+        int slot = -1;
+        Point origin{}, target{}, direction{};
+        float remaining = 0;
+        bool resolved = false, allowFriendly = false;
+        int applications = 0;
+        std::array<Point, 5> chain{};
+        std::size_t chainLength = 0;
+    };
+    PlayerSkillCast playerCast;
+    std::array<float, LevelData::PlayerSkillSlots> skillCooldowns{};
+    float mana = 0;
+    float wardTime = 0, wardReduction = 0;
+    int skillPage = 0, skillPageCount = 1;
+    int attackStep = 0;
     float attackAimX = 0, attackAimY = 0;
     bool attackResolved = false;
     int kills = 0, pickups = 0, expedition = 0;
@@ -297,7 +355,21 @@ class LevelOne
 
     bool Generate(std::uint32_t fixedSeed = 0);
     void Move(float& x, float& y, float dx, float dy);
+    struct PlayerAttackShape
+    {
+        float reach;
+        float alignment;
+    };
+    PlayerAttackShape PlayerStrikeShape() const;
+    void StrikeEnemy(Enemy& enemy, int power);
+    void ResetPlayerSkills();
+    void TryPlayerSkill(int slot);
+    void UpdatePlayerSkills(float dt);
+    void ResolvePlayerSkill(const PlayerSkillDefinition& skill);
+    void DrawPlayerSkillEffect(Renderer& renderer);
+    void DrawPlayerSkillHud(Renderer& renderer) const;
     void Attack();
+    bool DamagePlayer(int power);
     void Kill(Enemy& enemy, bool playerCredit = true);
     void BuildEcologyIndex();
     std::vector<std::pair<int, int>> EcologyNearby(float x, float y) const;
@@ -320,10 +392,13 @@ class LevelOne
     void DrawAtmosphere(Renderer& renderer);
     void DrawPlayer(Renderer& renderer, ActorPass pass);
     void DrawEnemy(Renderer& renderer, const Enemy& enemy, ActorPass pass);
+    void DrawEnemyPattern(Renderer& renderer, const Enemy& enemy,
+                          const EnemyAttackDefinition& attack, float remaining) const;
     void DrawProp(Renderer& renderer, const Prop& prop, ActorPass pass);
     void DrawDrop(Renderer& renderer, const Drop& drop);
     void DrawNumber(Renderer& renderer, const FloatingText& number);
     void UpdatePlayer(float dt);
+    void ResetPlayerMotion();
     void UpdateEnemy(Enemy& enemy, float dt);
     Point Project(float x, float y, float z, Renderer& renderer) const;
 };

@@ -3,6 +3,7 @@
 #include "LevelData.h"
 #include "ContentData.h"
 #include <algorithm>
+#include <iterator>
 #include <set>
 #include <utility>
 
@@ -11,12 +12,40 @@ using ContentData::Row;
 
 namespace
 {
-Color ReadColor(Row& row, bool alpha = false)
+Color ReadColor(Row& row, bool alpha = false, float maximum = 2.f)
 {
-    float r = row.Number(0, 2), g = row.Number(0, 2), b = row.Number(0, 2);
+    float r = row.Number(0, maximum), g = row.Number(0, maximum), b = row.Number(0, maximum);
     return Color(r, g, b, alpha ? row.Number(0, 1) : 1);
 }
+
+PlayerSkillDefinition::Effect ReadSkillEffect(const std::string& name)
+{
+    using Effect = PlayerSkillDefinition::Effect;
+    constexpr std::pair<const char*, Effect> names[] = {
+        {"sweep", Effect::Sweep}, {"bolt", Effect::Bolt}, {"area", Effect::Area},
+        {"heal", Effect::Heal}, {"pierce", Effect::Pierce}, {"nova", Effect::Nova},
+        {"dash", Effect::Dash}, {"ward", Effect::Ward}, {"chain", Effect::Chain},
+        {"volley", Effect::Volley}, {"drain", Effect::Drain}, {"pulse", Effect::Pulse}};
+    for (const auto& entry : names)
+    {
+        if (name == entry.first)
+        {
+            return entry.second;
+        }
+    }
+    throw std::runtime_error("unknown player skill effect: " + name);
+}
 } // namespace
+
+const SkillVisual* LevelData::FindSkillVisual(int id) const
+{
+    const auto found = std::lower_bound(skillVisuals.begin(), skillVisuals.end(), id,
+                                        [](const SkillVisual& visual, int wanted)
+                                        {
+                                            return visual.id < wanted;
+                                        });
+    return found != skillVisuals.end() && found->id == id ? &*found : nullptr;
+}
 
 const EnemyDefinition& LevelData::Enemy(const std::string& id) const
 {
@@ -234,7 +263,7 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
     ContentData::Load(ContentData::Path(root, enemyFile),
                       [&](const std::string& command, Row& row)
                       {
-                          if (command == "slam")
+                          if (command == "slam" || command == "motion" || command == "roll")
                           {
                               const auto id = row.Word();
                               auto enemy = std::find_if(loaded.enemies.begin(), loaded.enemies.end(),
@@ -242,9 +271,27 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                                                         {
                                                             return entry.id == id;
                                                         });
-                              Require(enemy != loaded.enemies.end(), "unknown slam enemy: " + id);
-                              Require(enemy->slamRadius == 0, "duplicate slam: " + id);
-                              enemy->slamRadius = row.Number(enemy->range, 4);
+                              Require(enemy != loaded.enemies.end(), "unknown attack enemy: " + id);
+                              if (command == "slam")
+                              {
+                                  Require(enemy->slamRadius == 0, "duplicate slam: " + id);
+                                  enemy->slamRadius = row.Number(enemy->range, 4);
+                              }
+                              else if (command == "roll")
+                              {
+                                  Require(enemy->tumbleRecovery == 0, "duplicate roll: " + id);
+                                  Require(!enemy->strikeClip.empty() && enemy->lungeDistance > 0,
+                                          "roll requires a lunge motion: " + id);
+                                  enemy->tumbleRecovery = row.Number(.30f, 1.f);
+                              }
+                              else
+                              {
+                                  Require(enemy->strikeClip.empty(), "duplicate motion: " + id);
+                                  enemy->strikeClip = row.Word();
+                                  Require(!enemy->strikeClip.empty(), "missing strike clip: " + id);
+                                  enemy->clipContact = row.Number(.1f, .9f);
+                                  enemy->lungeDistance = row.Number(0, enemy->range * 2.5f);
+                              }
                               return;
                           }
                           if (command == "rival")
@@ -288,6 +335,58 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                           enemy.aggro = row.Integer(2, 24);
                           loaded.enemies.push_back(enemy);
                       });
+    // Optional combat tuning does not change the topology signature of existing saves.
+    const auto enemyAttacks = ContentData::Path(root, enemyFile + ".patterns");
+    if (std::filesystem::exists(enemyAttacks))
+    {
+        ContentData::Load(enemyAttacks, [&](const std::string& command, Row& row)
+        {
+            Require(command == "attack", "attack record required");
+            const auto species = row.Word();
+            auto enemy = std::find_if(loaded.enemies.begin(), loaded.enemies.end(),
+                                      [&](const auto& entry) { return entry.id == species; });
+            Require(enemy != loaded.enemies.end(), "unknown attack enemy: " + species);
+            auto& attacks = enemy->attacks;
+            EnemyAttackDefinition attack;
+            attack.id = row.Word();
+            Require(attack.id != "-" && attacks.size() < 8 &&
+                        std::none_of(attacks.begin(), attacks.end(), [&](const auto& entry)
+                        { return entry.id == attack.id; }),
+                    "duplicate, reserved, or excessive enemy attack ID: " + attack.id);
+            using Shape = EnemyAttackDefinition::Shape;
+            const auto shape = row.Word();
+            const std::pair<const char*, Shape> shapes[] = {
+                {"cone", Shape::Cone}, {"line", Shape::Line}, {"ring", Shape::Ring},
+                {"cross", Shape::Cross}, {"burst", Shape::Burst}, {"fan", Shape::Fan}};
+            const auto found = std::find_if(std::begin(shapes), std::end(shapes),
+                                            [&](const auto& entry) { return entry.first == shape; });
+            Require(found != std::end(shapes), "unknown enemy attack shape: " + shape);
+            attack.shape = found->second;
+            attack.clip = row.Word();
+            attack.minDistance = row.Number(0, float(enemy->aggro));
+            attack.maxDistance = row.Number(attack.minDistance, float(enemy->aggro));
+            attack.reach = row.Number(.25f, 8);
+            const float minimumWidth = attack.shape == Shape::Burst ? 0.f : .1f;
+            const float maximumWidth = attack.shape == Shape::Cone ? 1.55f :
+                                       attack.shape == Shape::Burst ? 0.f : attack.reach - .1f;
+            attack.width = row.Number(minimumWidth, maximumWidth);
+            if (attack.shape != Shape::Burst)
+            {
+                Require(attack.maxDistance <= attack.reach, "attack cannot reach its start distance");
+            }
+            if (attack.shape == Shape::Ring)
+            {
+                Require(attack.minDistance >= attack.width, "ring starts inside its safe center");
+            }
+            attack.power = row.Number(.1f, 3);
+            attack.windup = row.Number(.2f, 5);
+            attack.recovery = row.Number(.24f, 2);
+            attack.cooldown = row.Number(.2f, 10);
+            attack.contact = row.Number(.1f, .9f);
+            attack.color = ReadColor(row);
+            attacks.push_back(std::move(attack));
+        });
+    }
     ids.clear();
     ContentData::Load(
         ContentData::Path(root, propFile),
@@ -327,6 +426,7 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
             loaded.props.push_back(prop);
         });
     ids.clear();
+    std::string abilityFile = "player.abilities";
     ContentData::Load(ContentData::Path(root, ruleFile),
                       [&](const std::string& command, Row& row)
                       {
@@ -361,12 +461,112 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                               r.exchangeCost = row.Integer(1, 100);
                               r.dropPeriod = row.Integer(1, 100);
                           }
+                          else if (command == "skills")
+                          {
+                              abilityFile = row.Word();
+                          }
                           else
                           {
                               Require(false, "unknown rules record");
                           }
                       });
     Require(ids.count("growth") && ids.count("combat"), ruleFile + ": missing rules");
+    if (!abilityFile.empty())
+    {
+        ids.clear();
+        std::set<int> npcPatterns;
+        bool visualReferences = false;
+        const auto abilities = ContentData::Path(root, abilityFile);
+        ContentData::Load(abilities,
+                          [&](const std::string& command, Row& row)
+                          {
+                              if (command == "mana")
+                              {
+                                  Require(loaded.maximumMana == 0, "duplicate mana settings");
+                                  loaded.maximumMana = row.Integer(1, 500);
+                                  loaded.manaRegeneration = row.Number(0, 100);
+                              }
+                              else if (command == "skill")
+                              {
+                                  const int slot = row.Integer(1, PlayerSkillSlots) - 1;
+                                  auto& skill = loaded.playerSkills[slot];
+                                  Require(skill.id.empty(), "duplicate player skill slot");
+                                  skill.id = row.Word();
+                                  Require(ids.insert(skill.id).second, "duplicate skill ID");
+                                  skill.name = row.Word();
+                                  using Effect = PlayerSkillDefinition::Effect;
+                                  skill.effect = ReadSkillEffect(row.Word());
+                                  const bool angle = skill.effect == Effect::Sweep ||
+                                                     skill.effect == Effect::Volley;
+                                  const bool self = skill.effect == Effect::Heal ||
+                                                    skill.effect == Effect::Ward ||
+                                                    skill.effect == Effect::Nova;
+                                  skill.clip = row.Word();
+                                  skill.mana = row.Integer(0, 500);
+                                  skill.range = row.Number(self ? 0.f : .5f, 12.f);
+                                  skill.size = row.Number(.1f, angle ? 1.55f : 5.f);
+                                  skill.power =
+                                      row.Number(.1f, skill.effect == Effect::Ward ? .85f : 5.f);
+                                  skill.windup = row.Number(.08f, 2);
+                                  skill.recovery = row.Number(.1f, 1);
+                                  skill.cooldown = row.Number(skill.Duration(), 60);
+                                  skill.color = ReadColor(row, false, 3.f);
+                                  if (row.HasValue())
+                                  {
+                                      skill.visual = row.Integer(0, 256);
+                                      visualReferences |= skill.visual != 0;
+                                      const bool multiple = skill.effect == Effect::Volley ||
+                                                            skill.effect == Effect::Chain ||
+                                                            skill.effect == Effect::Pulse;
+                                      skill.count = row.Integer(multiple ? 2 : 1, multiple ? 5 : 1);
+                                  }
+                              }
+                              else
+                              {
+                                  Require(command == "npc_magic", "unknown ability record");
+                                  NpcMagicDefinition magic;
+                                  magic.pattern = row.Integer(8, 31);
+                                  magic.role = row.Word();
+                                  Require(npcPatterns.insert(magic.pattern).second,
+                                          "duplicate NPC magic pattern");
+                                  magic.name = row.Word();
+                                  magic.range = row.Number(1, 12);
+                                  magic.radius = row.Number(.3f, 5);
+                                  magic.windup = row.Number(.3f, 3);
+                                  magic.cooldown = row.Number(.5f, 10);
+                                  magic.damage = row.Number(.1f, 3);
+                                  magic.color = ReadColor(row, false, 3.f);
+                                  if (row.HasValue())
+                                  {
+                                      magic.visual = row.Integer(0, 256);
+                                      visualReferences |= magic.visual != 0;
+                                  }
+                                  if (row.HasValue())
+                                  {
+                                      magic.shape = row.Word();
+                                      Require(magic.shape == "area" || magic.shape == "line" ||
+                                                  magic.shape == "cone" || magic.shape == "nova",
+                                              "unknown NPC magic shape");
+                                  }
+                                  loaded.npcMagic.push_back(magic);
+                              }
+                          });
+        if (visualReferences)
+        {
+            loaded.skillVisuals = LoadSkillVisuals(root);
+        }
+        for (const auto& skill : loaded.playerSkills)
+        {
+            Require(skill.mana <= loaded.maximumMana, abilities + ": skill costs too much mana");
+            Require(skill.visual == 0 || loaded.FindSkillVisual(skill.visual),
+                    abilities + ": unknown player skill VFX for " + skill.id);
+        }
+        for (const auto& magic : loaded.npcMagic)
+        {
+            Require(magic.visual == 0 || loaded.FindSkillVisual(magic.visual),
+                    abilities + ": unknown NPC skill VFX for " + magic.name);
+        }
+    }
     Require(loaded.goalLevel <= loaded.rules.maximumLevel, path + ": unreachable level goal");
     for (const auto& region : loaded.regions)
     {

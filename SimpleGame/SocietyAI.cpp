@@ -55,9 +55,10 @@ void WorldSociety::Relate(int from, int to, float trust, float fear, const std::
            std::to_string(found->values[0]), reason, cause);
 }
 
-std::vector<int> WorldSociety::Nearby(const Npc& npc) const
+std::vector<int> WorldSociety::Nearby(const Npc& npc, float range) const
 {
     std::vector<int> result;
+    const float reach = range > 0 ? range : rules.talkRange;
     const int bx = static_cast<int>(npc.x / 24), by = static_cast<int>(npc.y / 24);
     for (int y = by - 1; y <= by + 1; ++y)
     {
@@ -71,7 +72,7 @@ std::vector<int> WorldSociety::Nearby(const Npc& npc) const
             for (int i : bucket->second)
             {
                 if (&npcs[i] != &npc && npcs[i].Alive() &&
-                    std::hypot(npcs[i].x - npc.x, npcs[i].y - npc.y) <= rules.talkRange)
+                    std::hypot(npcs[i].x - npc.x, npcs[i].y - npc.y) <= reach)
                 {
                     result.push_back(i);
                 }

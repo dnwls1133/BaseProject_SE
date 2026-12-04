@@ -55,7 +55,7 @@ int LevelOne::CitizenModel(const WorldSociety::Npc& npc) const
         : npc.role == "healer"                      ? "ResourceHealer"
         : society.IsCourier(int(&npc - society.Npcs().data())) || npc.role == "merchant"
             ? "ResourceMerchant"
-        : npc.role == "scholar" ? "Pilgrim"
+        : npc.role == "scholar" ? "ResourceScholar"
                                 : "ResourceCivilian";
     return meshCache3D.Find(model);
 }
@@ -86,10 +86,11 @@ void LevelOne::CreateCitizens()
     {
         citizens.emplace_back(this, i);
         citizens.back().SetPosition(society.Npcs()[i].x, society.Npcs()[i].y);
-        Vec3 minimum, maximum;
-        meshCache3D.Bounds(CitizenModel(society.Npcs()[i]), minimum, maximum);
-        citizens.back().bounds3DMin = minimum;
-        citizens.back().bounds3DMax = maximum;
+        auto& citizen = citizens.back();
+        meshCache3D.Bounds(CitizenModel(society.Npcs()[i]), citizen.modelBoundsMin,
+                           citizen.modelBoundsMax);
+        citizen.bounds3DMin = citizen.modelBoundsMin;
+        citizen.bounds3DMax = citizen.modelBoundsMax;
     }
 }
 
@@ -102,10 +103,328 @@ void LevelOne::UpdateCitizen(Citizen& citizen, float dt)
                       });
     const auto& npc = society.Npcs()[citizen.index];
     citizen.SetPosition(npc.x, npc.y);
+    citizen.bounds3DMin = citizen.modelBoundsMin;
+    citizen.bounds3DMax = citizen.modelBoundsMax;
+    if (npc.Alive() && npc.ShowingSkill())
+    {
+        const auto footprint = society.ConflictFootprint(npc);
+        const auto* spell = society.NpcMagic(npc.attackPattern);
+        const float visualPad = spell && spell->visual > 0 ? footprint.radius * 2.5f : 0.f;
+        const float originReach =
+            visualPad + (footprint.IsDirectional() ? footprint.range + footprint.radius : .8f);
+        const float targetReach =
+            visualPad + (footprint.IsDirectional() ? .5f : footprint.radius + .5f);
+        citizen.bounds3DMin.x = std::min({citizen.bounds3DMin.x,
+                                         footprint.origin.x - npc.x - originReach,
+                                         footprint.center.x - npc.x - targetReach});
+        citizen.bounds3DMin.y = std::min(citizen.bounds3DMin.y, -2.f - visualPad);
+        citizen.bounds3DMin.z = std::min({citizen.bounds3DMin.z,
+                                         footprint.origin.y - npc.y - originReach,
+                                         footprint.center.y - npc.y - targetReach});
+        citizen.bounds3DMax.x = std::max({citizen.bounds3DMax.x,
+                                         footprint.origin.x - npc.x + originReach,
+                                         footprint.center.x - npc.x + targetReach});
+        citizen.bounds3DMax.y = std::max(citizen.bounds3DMax.y, 4.f + visualPad);
+        citizen.bounds3DMax.z = std::max({citizen.bounds3DMax.z,
+                                         footprint.origin.y - npc.y + originReach,
+                                         footprint.center.y - npc.y + targetReach});
+    }
     if (!npc.Alive() && npc.collapse >= 1)
     {
         citizen.SetRenderPasses(ActorPassBit(ActorPass::Ground));
         citizen.SetTickEnabled(false);
+    }
+}
+
+void LevelOne::DrawCitizenSkill(Renderer& r, const WorldSociety::Npc& npc) const
+{
+    constexpr float pi = 3.1415927f;
+    const int pattern = npc.attackPattern;
+    const auto* spell = society.NpcMagic(pattern);
+    if (!spell && (pattern < 1 || pattern > 7))
+    {
+        return;
+    }
+    const auto area = society.ConflictFootprint(npc);
+    const Color colors[] = {
+        Color(0, 0, 0),         Color(1.27f, .87f, .40f), Color(.53f, .92f, 1.35f),
+        Color(1.55f, .42f, .09f), Color(.90f, 1.19f, .39f), Color(.43f, 1.38f, .28f),
+        Color(1.39f, .24f, .20f), Color(1.12f, .40f, 1.40f)
+    };
+    Color glow = spell ? spell->spellColor : colors[pattern];
+    const float accent = npc.signatureStyle - .5f;
+    glow.r *= 1 + accent * .24f;
+    glow.b *= 1 - accent * .24f;
+    const bool windingUp = npc.windup > 0;
+    const float progress = windingUp ? std::clamp(1 - npc.windup / npc.attackDuration, 0.f, 1.f)
+                                     : 1.f;
+    const float remaining = std::clamp(npc.effectTime / WorldSociety::Npc::AttackEffectSeconds,
+                                       0.f, 1.f);
+    const float impact = 1 - remaining;
+    auto atHeight = [](Point point, float lift)
+    {
+        return Vec3{point.x, Terrain3D::Height(point.x, point.y) + lift, point.y};
+    };
+    auto sprite = [&](WorldEffect kind, Vec3 point, float width, float height, float alpha,
+                      float phase = 0.f, float roll = 0.f)
+    {
+        Color tint = glow;
+        tint.a = alpha;
+        r.Effect3D(kind, ViewEffectQuad(point, width, height, roll), tint, phase);
+    };
+    auto ring = [&](Point center, float radius, float alpha, float phase, float width)
+    {
+        Color tint = glow;
+        tint.a = alpha;
+        DrawGroundRing(r, center, radius, tint, phase, width);
+    };
+    auto orbit = [](Point center, float radius, float angle)
+    {
+        return Point{center.x + std::cos(angle) * radius, center.y + std::sin(angle) * radius};
+    };
+
+    const auto* visual = spell ? content.FindSkillVisual(spell->visual) : nullptr;
+    if (windingUp && area.IsDirectional())
+    {
+        // Sample the same side limits used for damage, including the far cap.
+        constexpr int samples = 8;
+        const float strength = .43f + .47f * progress;
+        for (int i = 0; i < samples; ++i)
+        {
+            const float depth = area.rear + (area.range - area.rear) * float(i) / (samples - 1);
+            const float width = area.HalfWidthAt(depth);
+            sprite(WorldEffect::Spark, atHeight(area.ToWorld(depth, width), .075f), .18f, .22f,
+                   strength);
+            if (width > .01f)
+            {
+                sprite(WorldEffect::Spark, atHeight(area.ToWorld(depth, -width), .075f), .18f,
+                       .22f, strength);
+            }
+        }
+        sprite(WorldEffect::Spark, atHeight(area.ToWorld(area.rear, 0), .075f), .18f, .22f,
+               strength);
+        if (area.shape == WorldSociety::AttackShape::Line)
+        {
+            sprite(WorldEffect::Spark, atHeight(area.ToWorld(area.range, 0), .075f), .18f, .22f,
+                   strength);
+        }
+    }
+    else if (windingUp && (!spell || visual))
+    {
+        ring(area.center, area.radius, .57f + .35f * progress, 1, .066f);
+    }
+
+    if (visual)
+    {
+        DrawSkillVisual(r, *visual, area.origin, area.center, area.radius,
+                        windingUp ? progress : impact, !windingUp, glow);
+        return;
+    }
+    if (!windingUp && (spell || pattern == 3 || pattern >= 5))
+    {
+        const float energy = remaining * remaining * 1.05f;
+        r.EffectLight3D(atHeight(area.center, .7f),
+                        Color(glow.r * energy, glow.g * energy, glow.b * energy),
+                        std::clamp(area.radius * 1.8f, 2.2f, 6.f));
+    }
+    if (spell)
+    {
+        if (windingUp)
+        {
+            if (!area.IsDirectional())
+            {
+                ring(area.center, area.radius, .53f + .37f * progress, 1, .075f);
+                ring(area.center, area.radius * .53f, .36f + .40f * progress, 1, .056f);
+            }
+            for (int i = 0; i < 4; ++i)
+            {
+                const float angle = npc.yaw + progress * pi * .6f + i * pi * .5f;
+                const Point mark = orbit(area.center, area.radius * .73f, angle);
+                sprite(WorldEffect::Spark, atHeight(mark, .14f), .18f, .33f,
+                       .57f + .39f * progress, progress, angle);
+            }
+            sprite(WorldEffect::Plume, atHeight(area.ToWorld(.36f, .23f), 1),
+                   .37f + .24f * progress, .48f + .37f * progress, .76f, progress);
+        }
+        else
+        {
+            if (!area.IsDirectional())
+            {
+                ring(area.center, area.radius, remaining, impact, .12f);
+            }
+            sprite(WorldEffect::Plume, atHeight(area.center, .72f + .36f * impact),
+                   area.radius * 1.24f, 1.83f, remaining, impact);
+            for (int i = 0; i < 6; ++i)
+            {
+                const float angle = npc.yaw + i * pi / 3;
+                const float spread = area.radius * (.22f + .59f * impact);
+                const Point shard = orbit(area.center, spread, angle);
+                sprite(WorldEffect::Spark, atHeight(shard, .27f + 1.2f * impact), .20f,
+                       .78f, remaining, impact, std::cos(angle) * .62f);
+            }
+        }
+        return;
+    }
+
+    switch (pattern)
+    {
+    case 1:
+    {
+        const float yaw = std::atan2(-area.forward.x, -area.forward.y);
+        const bool reverse = npc.signatureStyle < .5f;
+        const float width = 2 * area.range / .80f;
+        glow.a = windingUp ? std::clamp((progress - .54f) * 1.55f, 0.f, .69f) : remaining;
+        const Mat4 sweep = Mat4::Translation(atHeight(area.origin, .84f)) *
+                           Mat4::Rotation({0, 1, 0}, yaw + pi) *
+                           Mat4::Rotation({0, 0, 1}, reverse ? -.17f : .17f) *
+                           Mat4::Rotation({1, 0, 0}, pi * .5f) * Mat4::Scale({width, width, 1});
+        const float phase = windingUp ? progress * .22f : .22f + .78f * std::min(1.f, impact * 3);
+        r.Effect3D(WorldEffect::Sweep, sweep, glow, phase, reverse ? -.80f : .80f);
+        break;
+    }
+    case 2:
+    {
+        const float depth = windingUp ? area.range * progress * .86f : area.range;
+        const float yaw = std::atan2(-area.forward.x, -area.forward.y);
+        if (depth > .15f)
+        {
+            const Mat4 thrust = Mat4::Translation(atHeight(area.ToWorld(depth * .5f, 0), .78f)) *
+                                Mat4::Rotation({0, 1, 0}, yaw + pi) *
+                                Mat4::Rotation({1, 0, 0}, pi * .5f) *
+                                Mat4::Scale({area.radius * 1.13f, depth * 1.22f, 1});
+            glow.a = windingUp ? .38f * progress : remaining;
+            r.Effect3D(WorldEffect::Spark, thrust, glow, windingUp ? .2f : impact);
+        }
+        sprite(WorldEffect::Spark, atHeight(area.ToWorld(depth, 0), .8f), .34f, .69f,
+               windingUp ? .45f + .3f * progress : remaining, 0, .39f);
+        break;
+    }
+    case 3:
+    {
+        if (windingUp)
+        {
+            const Point ignition = area.ToWorld(.37f, .22f);
+            sprite(WorldEffect::Plume, atHeight(ignition, .95f), .58f + .40f * progress,
+                   .49f + .86f * progress, .50f + .37f * progress, progress, -.23f);
+        }
+        else
+        {
+            for (int i = 1; i <= 6; ++i)
+            {
+                const float depth = area.range * (float(i) / 7);
+                const float width = area.HalfWidthAt(depth);
+                const float side = (i % 2 == 0 ? -.36f : .36f) + accent * .2f;
+                const Point flame = area.ToWorld(depth, side * width);
+                const Vec3 fire = atHeight(flame, .36f + .53f * impact);
+                const float strength = remaining * (.69f + .24f * std::sin(time * 24 + i));
+                sprite(WorldEffect::Plume, fire, width * .98f, 1.12f, strength, impact, -.24f);
+                sprite(WorldEffect::Spark, fire, .24f, .96f, strength, impact, -.37f);
+            }
+        }
+        break;
+    }
+    case 4:
+    {
+        if (windingUp)
+        {
+            const float travel = std::clamp((progress - .6f) / .4f, 0.f, 1.f);
+            const Point current{npc.x, npc.y};
+            const float jumpHeight = .40f + 1.06f * std::sin(travel * pi);
+            for (int i = 0; i < 3; ++i)
+            {
+                const float trail = float(i) * .30f;
+                const Point point{current.x - area.forward.x * trail,
+                                  current.y - area.forward.y * trail};
+                sprite(WorldEffect::Spark, atHeight(point, jumpHeight - trail * .44f), .22f, .64f,
+                       (.41f + .40f * progress) / (1 + i), travel, -.76f);
+            }
+        }
+        else
+        {
+            const Point landing{npc.x, npc.y};
+            const float radius = area.landed ? area.radius : .46f;
+            ring(area.landed ? area.center : landing, radius, remaining, impact, .12f);
+            for (int i = 0; i < 5; ++i)
+            {
+                const float angle = npc.yaw + i * 1.26f;
+                const Point dust = orbit(landing, radius * (.22f + .55f * impact), angle);
+                sprite(WorldEffect::Plume, atHeight(dust, .22f + .38f * impact), .79f, .59f,
+                       remaining * .74f, impact);
+            }
+        }
+        break;
+    }
+    case 5:
+    case 7:
+    {
+        const bool cyst = pattern == 7;
+        if (windingUp)
+        {
+            const float release = cyst ? .47f : .61f;
+            const float flight = std::clamp((progress - release) / (1 - release), 0.f, 1.f);
+            const Point shot{area.origin.x + (area.center.x - area.origin.x) * flight,
+                             area.origin.y + (area.center.y - area.origin.y) * flight};
+            const float loft = .79f * (1 - flight) + std::sin(flight * pi) * (cyst ? 2.f : .86f);
+            const float charge = .52f + .48f * std::min(1.f, progress / release);
+            const float bulb = (cyst ? 1.04f : .54f) * charge;
+            sprite(WorldEffect::Plume, atHeight(shot, loft), bulb, bulb, .73f * charge, flight);
+            for (int i = 0; i < 3; ++i)
+            {
+                const float angle = npc.yaw + flight * 7 + i * 2.1f;
+                const float lag = std::min(flight * area.range, (i + 1) * .29f);
+                const Point speck = cyst ? orbit(shot, bulb * .43f, angle)
+                                         : Point{shot.x - area.forward.x * lag,
+                                                 shot.y - area.forward.y * lag};
+                sprite(WorldEffect::Spark, atHeight(speck, loft + .12f * std::sin(angle)), .16f,
+                       cyst ? .31f : .51f, charge * (.88f - i * .17f), flight, -.47f);
+            }
+        }
+        else
+        {
+            ring(area.center, area.radius, remaining, impact, cyst ? .14f : .071f);
+            if (cyst)
+            {
+                sprite(WorldEffect::Plume, atHeight(area.center, .38f + impact * .78f), .70f,
+                       .58f, remaining * .53f, impact);
+            }
+            for (int i = 0; i < 6; ++i)
+            {
+                const float angle = npc.yaw + i * pi / 3 + accent;
+                const float radius = area.radius * (cyst ? .26f + .39f * impact
+                                                         : .14f + .74f * impact);
+                const float lift = cyst ? .33f + impact * .47f
+                                        : .14f + .70f * std::sin(impact * pi);
+                const Point spark = orbit(area.center, radius, angle);
+                sprite(WorldEffect::Spark, atHeight(spark, lift), cyst ? .14f : .12f,
+                       cyst ? .62f : .37f, remaining, impact, std::cos(angle) * .57f);
+            }
+        }
+        break;
+    }
+    case 6:
+    {
+        if (windingUp)
+        {
+            ring(area.center, area.radius * (1 - .65f * progress), .72f * progress, 1, .09f);
+            sprite(WorldEffect::Spark, atHeight(area.origin, 1.10f + .31f * progress), .26f,
+                   .50f + .47f * progress, progress, 0, -.45f);
+        }
+        else
+        {
+            ring(area.center, area.radius, remaining, impact, .145f);
+            ring(area.center, area.radius * .65f, remaining * .62f, impact, .095f);
+            for (int i = 0; i < 8; ++i)
+            {
+                const float angle = npc.yaw + i * pi / 4;
+                const float radius = area.radius * (.26f + .58f * impact);
+                const Point spike = orbit(area.center, radius, angle);
+                const float height = .26f + .70f * std::sin(impact * pi);
+                sprite(WorldEffect::Spark, atHeight(spike, height), .21f, 1.16f, remaining, impact,
+                       std::cos(angle) * .28f);
+            }
+        }
+        break;
+    }
     }
 }
 
@@ -128,98 +447,72 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         pose.time = time + static_cast<float>(citizen.index) * .73f;
         pose.flash = npc.flash * 3;
         pose.collapse = npc.collapse;
+        const bool usesConflictAttack = npc.ShowingSkill();
+        const float windupDuration = usesConflictAttack ? npc.attackDuration
+                                                        : society.AttackWindupDuration();
         pose.attack =
-            npc.windup > 0
-                ? .01f + .44f * (1 -
-                                 std::min(1.f, npc.windup / (society.HasConflict()
-                                                                 ? npc.attackDuration
-                                                                 : society.AttackWindupDuration())))
+            npc.windup > 0 ? .01f + .44f * (1 - std::min(1.f, npc.windup / windupDuration))
             : npc.strikeTime > 0 ? .45f + .55f * (1 - npc.strikeTime / .3f)
                                  : 0;
-        pose.attackStyle = society.HasConflict() ? npc.attackPattern : 0;
+        pose.attackStyle = usesConflictAttack ? npc.attackPattern : 0;
         pose.activity = society.LifeActivity(static_cast<int>(citizen.index));
+        const auto* order = society.ActiveEconomyOrder(static_cast<int>(citizen.index));
+        const auto* life = society.HasLife() ? &society.LifeStates()[citizen.index] : nullptr;
+        const bool hasCargo = npc.Alive() &&
+                              (society.StoryCargo(static_cast<int>(citizen.index)) > 0 ||
+                               (life && life->cargo > 0));
+        float cargoLift = 1;
+        const bool handingOff = order && life && life->progress > 0 &&
+                                life->plan.stage == WorldSociety::PlanStage::Working &&
+                                npc.action != WorldSociety::Action::Flee;
+        if (npc.Alive() && pose.attack <= 0 && pose.flash <= .01f)
+        {
+            if (handingOff)
+            {
+                pose.actionPhase = std::clamp(life->progress / EconomyOrder::HandoffSeconds,
+                                              0.f, 1.f);
+                pose.actionClip = order->stage == 1 ? "CarryLift" : "CarrySetDown";
+                if (order->stage >= 2)
+                {
+                    const float descent =
+                        std::clamp((pose.actionPhase - .10f) / .78f, 0.f, 1.f);
+                    cargoLift = 1 - descent * descent * (3 - 2 * descent);
+                }
+            }
+            else if (hasCargo)
+            {
+                pose.actionClip = npc.movement > .02f ? "CarryWalk" : "CarryIdle";
+                pose.actionPhase = -1;
+            }
+        }
         Vec3 position{npc.x, Terrain3D::Height(npc.x, npc.y), npc.y};
         meshCache3D.Draw(r, CitizenModel(npc), position, npc.yaw, .94f, pose);
         if (!society.IsHive(int(citizen.index)))
         {
             meshCache3D.Draw(r, static_cast<int>(faction.emblem), position, npc.yaw, .94f, pose);
         }
-        if (society.HasConflict() && npc.Alive() && (npc.windup > 0 || npc.effectTime > 0))
+        if (usesConflictAttack && npc.Alive())
         {
-            const bool hive = society.IsHive(int(citizen.index));
-            const Color effect = hive ? Color(.52f, .16f, .38f) : Color(1.f, .42f, .07f);
-            const float progress = npc.windup > 0 ? 1 - npc.windup / npc.attackDuration : 1;
-            const float ax = npc.attackPoint.x, ay = npc.attackPoint.y;
-            const float radius = society.AttackRadius(npc.attackPattern);
-            // Discrete emissive rim stays legible without an opaque screen overlay.
-            for (int i = 0; i < 16; ++i)
-            {
-                const float angle = float(i) * 6.283185f / 16;
-                const float x = ax + std::cos(angle) * radius;
-                const float y = ay + std::sin(angle) * radius;
-                r.Submit3D(1,
-                           Mat4::Translation({x, Terrain3D::Height(x, y) + .07f, y}) *
-                               Mat4::Scale({.09f, .035f, .09f}),
-                           effect, Material::SoftLight);
-            }
-            if (npc.attackPattern == 5 || npc.attackPattern == 7)
-            {
-                const float flight = std::clamp((progress - .55f) / .45f, 0.f, 1.f);
-                const float x = npc.attackOrigin.x + (ax - npc.attackOrigin.x) * flight;
-                const float y = npc.attackOrigin.y + (ay - npc.attackOrigin.y) * flight;
-                r.Submit3D(
-                    1,
-                    Mat4::Translation(
-                        {x, Terrain3D::Height(x, y) + .4f + std::sin(flight * 3.14159f), y}) *
-                        Mat4::Scale({.22f, .22f, .22f}),
-                    effect, Material::Organic);
-            }
-            if (npc.attackPattern == 3 && npc.effectTime > 0)
-            {
-                for (int i = 1; i <= 7; ++i)
-                {
-                    const float t = float(i) / 7;
-                    const float x = npc.attackOrigin.x + (ax - npc.attackOrigin.x) * t;
-                    const float y = npc.attackOrigin.y + (ay - npc.attackOrigin.y) * t;
-                    r.Submit3D(1,
-                               Mat4::Translation({x, Terrain3D::Height(x, y) + .5f, y}) *
-                                   Mat4::Scale({.15f + t * .4f, .6f, .15f + t * .4f}),
-                               effect, Material::Flame);
-                }
-            }
-            if (npc.effectTime > 0 && npc.attackPattern >= 4)
-            {
-                for (int i = 0; i < 8; ++i)
-                {
-                    const float angle = float(i) * .785398f;
-                    const float reach = (1 - npc.effectTime / .55f) * radius;
-                    r.Submit3D(1,
-                               Mat4::Translation({ax + std::cos(angle) * reach,
-                                                  Terrain3D::Height(ax, ay) + npc.effectTime,
-                                                  ay + std::sin(angle) * reach}) *
-                                   Mat4::Scale({.12f, .12f, .12f}),
-                               effect, Material::Organic);
-                }
-            }
+            DrawCitizenSkill(r, npc);
         }
-        if (npc.Alive() && pose.attack > 0)
+        if (npc.Alive() && pose.attack > 0 && !usesConflictAttack)
         {
             DrawAttackEffect(r, position, npc.yaw, pose.attack, society.CombatRange(),
                              faction.color);
         }
-        if (npc.Alive() &&
-            (society.StoryCargo(static_cast<int>(citizen.index)) > 0 ||
-             (society.HasLife() && society.LifeStates()[citizen.index].cargo > 0)))
+        if (hasCargo)
         {
-            const auto* order = society.ActiveEconomyOrder(int(citizen.index));
             const int good = order ? order->good : 0;
             const Color goods[] = {Color(.57f, .43f, .22f), Color(.62f, .18f, .23f),
                                    Color(.32f, .40f, .44f)};
             const Color cargoColor = order && order->stage == 3 ? Color(.86f, .57f, .25f)
                                                                 : goods[good];
+            constexpr float scale = .94f * 1.15f;
+            const float distance = (.50f - .02f * cargoLift) * scale;
+            const float bottom = (.57f + .42f * cargoLift) * scale - .16f;
             meshCache3D.Draw(r, meshCache3D.Find("ResourceCrate"),
-                             {npc.x - std::sin(npc.yaw) * .45f, position.y + .75f,
-                              npc.y - std::cos(npc.yaw) * .45f},
+                             {npc.x - std::sin(npc.yaw) * distance, position.y + bottom,
+                              npc.y - std::cos(npc.yaw) * distance},
                              npc.yaw, .65f, {}, cargoColor);
         }
     }
@@ -229,6 +522,8 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         const bool selected = int(citizen.index) == talkingNpc;
         const bool fighting = npc.action == WorldSociety::Action::Combat || npc.wildTarget >= 0;
         const bool focused = int(citizen.index) == focusedNpc && talkingNpc < 0 && !journalOpen;
+        const bool showing = npc.ShowingSkill();
+        const bool showingMagic = showing && society.NpcMagic(npc.attackPattern);
         if (distance < 6 && talkingNpc < 0 && !journalOpen && !paused && !statPanel)
         {
             if (const auto* order = society.ActiveEconomyOrder(int(citizen.index)))
@@ -253,19 +548,40 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
                 r.Text(p.x - width * .5f, p.y + 50, label, Color(.94f, .82f, .54f), 14);
             }
         }
-        if (distance > 12 || (!selected && !focused && !fighting))
+        if (distance > 12 || (!selected && !focused && !fighting && !showingMagic))
         {
             return;
         }
         r.Rect(p.x - 25, p.y - 92, 50, 5, Color(.08f, .07f, .06f));
         r.Rect(p.x - 24, p.y - 91, 48 * npc.health / 100, 3, faction.color);
-        if (focused || selected)
+        if (focused || selected || showingMagic)
         {
             const std::string label = npc.name + " · " + faction.name;
-            const float width = r.TextWidth(label, 17);
-            r.Rect(p.x - width * .5f - 8, p.y - 123, width + 16, 27,
+            std::string skill;
+            if (npc.signatureAttack > 0)
+            {
+                const int displayed = showing ? npc.attackPattern : npc.signatureAttack;
+                skill = society.AttackPatternName(displayed);
+                if (showing)
+                {
+                    skill += npc.windup > 0 ? (showingMagic ? " · 시전" : " · 준비") : " · 발동";
+                }
+                else
+                {
+                    skill = (society.NpcMagic(displayed) ? "대표 주문 " : "대표 기술 ") + skill;
+                }
+            }
+            const float nameWidth = r.TextWidth(label, 17);
+            const float skillWidth = skill.empty() ? 0 : r.TextWidth(skill, 14);
+            const float width = std::max(nameWidth, skillWidth);
+            const float extra = skill.empty() ? 0 : 19.f;
+            r.Rect(p.x - width * .5f - 8, p.y - 123 - extra, width + 16, 27 + extra,
                    Color(.035f, .04f, .045f, .93f));
-            r.Text(p.x - width * .5f, p.y - 102, label, Color(.94f, .9f, .78f), 17);
+            r.Text(p.x - nameWidth * .5f, p.y - 102 - extra, label, Color(.94f, .9f, .78f), 17);
+            if (!skill.empty())
+            {
+                r.Text(p.x - skillWidth * .5f, p.y - 102, skill, Color(.92f, .73f, .44f), 14);
+            }
             if (focused)
             {
                 r.Text(p.x - 36, p.y + 28, "[F] 대화", Color(.96f, .86f, .6f), 17);

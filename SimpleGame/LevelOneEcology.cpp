@@ -191,30 +191,76 @@ void LevelOne::SelectEnemyTarget(Enemy& e)
     }
 }
 
+int EnemyAttackDefinition::LaneCount() const
+{
+    return shape == Shape::Cross ? 2 : shape == Shape::Fan ? 3 : 1;
+}
+
+Point EnemyAttackDefinition::LaneDirection(float yaw, int lane) const
+{
+    if (shape == Shape::Cross)
+    {
+        yaw += lane * 1.57079633f;
+    }
+    else if (shape == Shape::Fan)
+    {
+        yaw += (lane - 1) * .55f;
+    }
+    return {-std::sin(yaw), -std::cos(yaw)};
+}
+
+bool EnemyAttackDefinition::Contains(Point offset, float yaw) const
+{
+    if (shape == Shape::Cone || shape == Shape::Ring || shape == Shape::Burst)
+    {
+        const float distance = std::hypot(offset.x, offset.y);
+        if (shape == Shape::Cone)
+        {
+            const auto forward = LaneDirection(yaw, 0);
+            return distance <= reach &&
+                   offset.x * forward.x + offset.y * forward.y >= distance * std::cos(width);
+        }
+        return distance <= reach && (shape != Shape::Ring || distance >= width);
+    }
+    const float nearEnd = shape == Shape::Cross ? -reach : 0.f;
+    for (int lane = 0; lane < LaneCount(); ++lane)
+    {
+        const auto forward = LaneDirection(yaw, lane);
+        const float along = offset.x * forward.x + offset.y * forward.y;
+        const float across = offset.x * forward.y - offset.y * forward.x;
+        if (nearEnd <= along && along <= reach && std::abs(across) <= width)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
 void LevelOne::ResolveEnemyStrike(Enemy& e, int kind, int index, Point target)
 {
-    if (std::hypot(target.x - e.attackX, target.y - e.attackY) > e.AttackRadius() ||
-        !map.Visible(e.x, e.y, target.x, target.y))
+    const auto* pattern = e.Pattern();
+    const Point offset{target.x - e.attackX, target.y - e.attackY};
+    const bool inRange = pattern ? pattern->Contains(offset, e.yaw)
+                                 : std::hypot(offset.x, offset.y) <= e.AttackRadius();
+    if (!inRange || !map.Visible(e.x, e.y, target.x, target.y))
     {
         return;
     }
+    const int power = pattern ? std::max(1, int(std::lround(e.type.attack * pattern->power)))
+                              : e.type.attack;
     if (kind == 1)
     {
-        if (hurtTime > 0 || stats.health <= 0)
+        if (!DamagePlayer(power))
         {
             return;
         }
-        const int damage = std::max(1, e.type.attack - stats.Defense());
-        stats.health = std::max(0, stats.health - damage);
-        hurtTime = stats.rules.invulnerability;
-        SpawnNumber(player.x, player.y, .8f, "-" + std::to_string(damage), false);
     }
     else
     {
         const std::string source = "monster_" + std::to_string(&e - enemies.data());
         if (kind == 2)
         {
-            society.WildlifeDamage(source, index, float(e.type.attack), simulation);
+            society.WildlifeDamage(source, index, float(power), simulation);
         }
         else
         {
@@ -222,7 +268,7 @@ void LevelOne::ResolveEnemyStrike(Enemy& e, int kind, int index, Point target)
             auto& victim = enemies[index];
             const std::string victimId = "monster_" + std::to_string(index);
             const int before = victim.health;
-            victim.health = std::max(0, before - std::max(1, e.type.attack - victim.type.defense));
+            victim.health = std::max(0, before - std::max(1, power - victim.type.defense));
             victim.flash = .18f;
             society.WildlifeRecord(source, victimId, "먹이 영역을 둘러싼 군집 충돌 · 체력 " +
                                                        std::to_string(before) + " → " +
@@ -256,11 +302,16 @@ void LevelOne::UpdateEnemy(Enemy& e, float dt)
         return;
     }
     e.movement *= std::exp(-dt * 10);
-    e.phase += dt * .9f;
     e.flash = std::max(0.f, e.flash - dt);
     e.strikeTime = std::max(0.f, e.strikeTime - dt);
     e.cooldown = std::max(0.f, e.cooldown - dt);
     e.decisionTime = std::max(-.5f, e.decisionTime - dt);
+    const auto* pattern = e.Pattern();
+    const bool charge = !pattern && e.type.tumbleRecovery > 0;
+    if ((pattern || charge) && e.strikeTime > 0)
+    {
+        return;
+    }
     if (e.windup <= 0 && e.decisionTime <= 0)
     {
         SelectEnemyTarget(e);
@@ -273,14 +324,55 @@ void LevelOne::UpdateEnemy(Enemy& e, float dt)
         }
         e.route = EcologyStep(e.x, e.y, goal);
     }
-    Point target;
-    const bool valid = EnemyTarget(e, target);
     if (e.windup > 0)
     {
+        const float previous = e.windup;
         e.windup = std::max(0.f, e.windup - dt);
+        if (!pattern && e.type.lungeDistance > 0)
+        {
+            const float lungeTime = e.LaunchDuration();
+            const float advance =
+                (std::min(previous, lungeTime) - std::min(e.windup, lungeTime)) / lungeTime;
+            const float distance = advance * e.type.lungeDistance;
+            if (distance > 0 && charge)
+            {
+                const float dx = e.attackX - e.x;
+                const float dy = e.attackY - e.y;
+                const float left = std::hypot(dx, dy);
+                if (left > .001f)
+                {
+                    const float fraction = std::min(1.f, distance / left);
+                    const float nextX = e.x + dx * fraction;
+                    const float nextY = e.y + dy * fraction;
+                    if (map.CanTravel(e.x, e.y, nextX, nextY))
+                    {
+                        e.x = nextX;
+                        e.y = nextY;
+                    }
+                }
+            }
+            else if (distance > 0)
+            {
+                Move(e.x, e.y, -std::sin(e.yaw) * distance, -std::cos(e.yaw) * distance);
+            }
+        }
         if (e.windup == 0)
         {
-            if (e.type.slamRadius > 0)
+            if (charge)
+            {
+                // Damage and impact VFX share the position actually reached.
+                e.attackX = e.x;
+                e.attackY = e.y;
+                const float dx = e.x - player.x;
+                const float dy = e.y - player.y;
+                if (dx * dx + dy * dy < 144.f)
+                {
+                    Profile::Event("wildlife_charge_landed", "species=" + e.type.id +
+                                                               " x=" + std::to_string(e.x) +
+                                                               " z=" + std::to_string(e.y));
+                }
+            }
+            if (pattern || e.type.slamRadius > 0)
             {
                 if (player.IsActive())
                 {
@@ -309,24 +401,81 @@ void LevelOne::UpdateEnemy(Enemy& e, float dt)
                     }
                 }
             }
-            else if (valid)
+            else if (Point target; EnemyTarget(e, target))
             {
                 ResolveEnemyStrike(e, e.targetKind, e.targetIndex, target);
             }
-            e.cooldown = e.type.cooldown;
-            e.strikeTime = .24f;
+            e.cooldown = pattern ? pattern->cooldown : e.type.cooldown;
+            e.strikeTime = e.RecoveryDuration();
         }
         return;
     }
-    if (valid && std::hypot(target.x - e.x, target.y - e.y) < e.type.range - .1f &&
-        e.cooldown <= 0 && map.Visible(e.x, e.y, target.x, target.y))
+    e.attackPattern = -1;
+    Point target;
+    const bool valid = EnemyTarget(e, target);
+    const float distance = valid ? std::hypot(target.x - e.x, target.y - e.y) : 0.f;
+    const bool canCharge = e.type.tumbleRecovery > 0;
+    if (valid && e.cooldown <= 0)
     {
-        e.yaw = std::atan2(e.x - target.x, e.y - target.y);
-        const float offset = e.type.slamRadius > 0 ? 0 : .5f;
-        e.attackX = e.x + (target.x - e.x) * offset;
-        e.attackY = e.y + (target.y - e.y) * offset;
-        e.windup = e.WindupDuration();
-        return;
+        const int attackCount = int(e.type.attacks.size()) + 1;
+        for (int i = 0; i < attackCount; ++i)
+        {
+            const int choice = (e.nextAttack + i) % attackCount;
+            const auto* candidate = choice > 0 ? &e.type.attacks[choice - 1] : nullptr;
+            Point origin{e.x, e.y};
+            if (candidate)
+            {
+                if (distance < candidate->minDistance || distance > candidate->maxDistance)
+                {
+                    continue;
+                }
+                if (candidate->shape == EnemyAttackDefinition::Shape::Burst)
+                {
+                    origin = target;
+                }
+            }
+            else
+            {
+                const float meleeReach = e.type.range - .1f;
+                if (distance >= meleeReach + (canCharge ? e.type.lungeDistance : 0.f))
+                {
+                    continue;
+                }
+                const float offset = canCharge
+                                         ? std::min(e.type.lungeDistance,
+                                                    std::max(0.f, distance - .35f)) /
+                                               std::max(.001f, distance)
+                                         : e.type.slamRadius > 0 ? 0.f : .5f;
+                const Point landing{e.x + (target.x - e.x) * offset,
+                                    e.y + (target.y - e.y) * offset};
+                if (!canCharge || map.CanTravel(e.x, e.y, landing.x, landing.y))
+                {
+                    origin = landing;
+                }
+                else if (distance >= meleeReach)
+                {
+                    continue;
+                }
+            }
+            if (!map.Visible(e.x, e.y, target.x, target.y))
+            {
+                break;
+            }
+            e.yaw = std::atan2(e.x - target.x, e.y - target.y);
+            e.attackX = origin.x;
+            e.attackY = origin.y;
+            e.attackPattern = choice - 1;
+            e.nextAttack = (choice + 1) % attackCount;
+            e.windup = e.WindupDuration();
+            const auto& clip = candidate ? candidate->clip : e.type.strikeClip;
+            if (!clip.empty() && std::hypot(e.x - player.x, e.y - player.y) < 12)
+            {
+                Profile::Event("wildlife_attack_near_player",
+                               "species=" + e.type.id + " clip=" + clip +
+                                   " pattern=" + (candidate ? candidate->id : "legacy"));
+            }
+            return;
+        }
     }
     Point goal = valid && map.CanTravel(e.x, e.y, target.x, target.y) ? target : e.route;
     const float dx = goal.x - e.x, dy = goal.y - e.y, length = std::hypot(dx, dy);
@@ -411,11 +560,14 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
         return false;
     }
     auto& e = enemies[n.wildTarget];
-    if (e.dead || !e.IsActive() || society.WildlifeAffinity(n.faction, e.type.id) >= 0 ||
-        std::hypot(n.x - e.x, n.y - e.y) > 16)
+    const bool committedSkill = n.windup > 0 && n.wildlifeSkill;
+    if (!committedSkill && (e.dead || !e.IsActive() ||
+                            society.WildlifeAffinity(n.faction, e.type.id) >= 0 ||
+                            std::hypot(n.x - e.x, n.y - e.y) > 16))
     {
         n.wildTarget = -1;
         n.windup = 0;
+        n.wildlifeSkill = false;
         n.nextDecision = 0;
         return false;
     }
@@ -428,11 +580,79 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
     {
         n.action = WorldSociety::Action::Flee;
         n.windup = 0;
+        n.wildlifeSkill = false;
         const auto& home = society.Regions()[n.home];
         society.WildlifeMove(n, {home.x, home.y}, dt, map);
         return true;
     }
     n.action = WorldSociety::Action::Combat;
+    if (committedSkill || (society.HasConflict() && n.windup <= 0))
+    {
+        if (committedSkill)
+        {
+            if (!society.AdvanceConflictAttack(n, dt, map))
+            {
+                return true;
+            }
+            n.wildlifeSkill = false;
+            const auto technique = society.AttackTechniqueName(n, n.attackPattern);
+            const float damage = society.ConflictAttackDamage(n);
+            const auto footprint = society.ConflictFootprint(n);
+            int hits = 0;
+            for (const auto& candidate : EcologyNearby(n.attackPoint.x, n.attackPoint.y))
+            {
+                if (candidate.first != 3)
+                {
+                    continue;
+                }
+                auto& enemy = enemies[candidate.second];
+                if (enemy.dead || !enemy.IsActive() ||
+                    society.WildlifeAffinity(n.faction, enemy.type.id) >= 0 ||
+                    !footprint.CanDamage({enemy.x, enemy.y}, map))
+                {
+                    continue;
+                }
+                const int before = enemy.health;
+                enemy.health = std::max(0, before - std::max(1, int(damage) - enemy.type.defense));
+                enemy.flash = .18f;
+                ++hits;
+                n.damageDealt += before - enemy.health;
+                SpawnNumber(enemy.x, enemy.y, .8f, "-" + std::to_string(before - enemy.health),
+                            false);
+                society.WildlifeRecord(n.id, "monster_" + std::to_string(candidate.second),
+                                       technique + " · 체력 " + std::to_string(before) + " → " +
+                                           std::to_string(enemy.health));
+                if (!enemy.health)
+                {
+                    Kill(enemy, false);
+                }
+            }
+            n.attackHits += hits;
+            n.attackMisses += hits == 0;
+            n.lastAttack = technique + (hits ? " · 명중" : " · 회피/빗나감");
+            if (hits == 0)
+            {
+                society.WildlifeRecord(n.id, "monster_" + std::to_string(n.wildTarget),
+                                       n.lastAttack);
+            }
+            Profile::Add(Profile::Metric::NpcStrikes);
+            return true;
+        }
+        const Point goal{e.x, e.y};
+        const int pattern = society.ChooseConflictAttack(n, goal, map);
+        if (!society.CanBeginConflictAttack(n, pattern, goal, map) ||
+            (n.cooldown > 0 && n.signatureAttack != pattern &&
+             !society.CanBeginConflictAttack(n, n.signatureAttack, goal, map)))
+        {
+            society.WildlifeMove(n, goal, dt, map);
+        }
+        else if (n.cooldown <= 0)
+        {
+            n.wildlifeSkill = true;
+            society.BeginConflictAttack(n, pattern, goal);
+        }
+        return true;
+    }
     n.facing = e.x - e.y < n.x - n.y ? -1.f : 1.f;
     n.yaw = std::atan2(n.x - e.x, n.y - e.y);
     if (n.windup <= 0 && (std::hypot(n.x - e.x, n.y - e.y) > society.CombatRange() ||

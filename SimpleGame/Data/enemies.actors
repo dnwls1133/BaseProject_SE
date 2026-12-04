@@ -4,5 +4,11 @@ enemy penitent "가시 순례자" Infected 48 13 1 28 1.65 0.70 1.25 1.45 4.5 76
 enemy bellkeeper "우화한 종지기" Brute 88 22 5 45 1.15 1.15 1.50 1.45 4.5 110 116 11
 enemy crawler "기어오는 성혈" Crawler 36 10 1 24 2.10 0.55 1.00 1.45 7 105 67 11
 slam bellkeeper 2.15
+motion penitent ThornDiveTumble .357143 1.95
+roll penitent .82
+motion bellkeeper BellCrashTumble .357143 1.45
+roll bellkeeper 1.0
+motion crawler AshVaultTumble .357143 2.40
+roll crawler .90
 
 # Distinct territorial broods; penitents and bellkeepers share their procession.

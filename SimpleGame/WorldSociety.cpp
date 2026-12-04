@@ -100,7 +100,6 @@ void WorldSociety::Update(float dt, WorldSimulation& world, const RandomLevelMap
         }
     }
     Profile::Set(Profile::Metric::NpcPathQueue, double(pathRequests.size()));
-    TickContamination(dt, world, map);
     const auto previous = minute;
     minute = world.Minute();
     if (minute > previous)

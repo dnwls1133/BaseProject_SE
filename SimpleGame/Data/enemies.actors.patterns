@@ -1,0 +1,9 @@
+# attack species id shape clip minDistance maxDistance reach width damageMultiplier windup recovery cooldown clipContact red green blue
+# width is the cone half-angle (radians), ring inner radius, or lane half-width (tiles); use 0 for burst.
+version 1
+attack penitent thorn_rake cone HollowRake 0 2.05 2.35 .96 .86 .48 .42 .95 .60 1.35 .36 .13
+attack penitent thorn_thrust line Attack 0 3.55 3.75 .34 1.16 .82 .52 1.25 .50 1.45 .66 .24
+attack bellkeeper bell_wave ring BellSlam 1.15 3.65 3.85 1.15 1.05 1.04 .80 1.45 .649 1.34 .66 .17
+attack bellkeeper rib_cross cross Attack 0 3.50 3.80 .53 1.16 1.28 .95 1.55 .54 1.36 .32 .11
+attack crawler ash_burst burst AshPounce 2.60 6.10 1.35 0 1.08 .91 .56 1.32 .60 1.10 .39 1.45
+attack crawler ash_fan fan Attack 0 3.85 4.10 .28 .76 .63 .46 1.20 .48 1.18 .32 .79

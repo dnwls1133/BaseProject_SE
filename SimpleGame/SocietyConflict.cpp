@@ -1,35 +1,9 @@
 #include "stdafx.h"
 #include "WorldSociety.h"
-#include "WorldSimulation.h"
-#include "RandomLevelMap.h"
 #include "LevelData.h"
 #include "ContentData.h"
-#include "Profiler.h"
 #include <algorithm>
-#include <array>
 #include <cmath>
-
-const WorldSociety::Contamination* WorldSociety::ContaminationAt(float x, float y) const
-{
-    if (!conflictEnabled || x < 0 || y < 0 || x >= worldWidth || y >= worldHeight)
-    {
-        return nullptr;
-    }
-    return &contamination[int(y / conflictCell) * contaminationWidth + int(x / conflictCell)];
-}
-
-WorldSociety::CellBounds WorldSociety::ContaminationBounds(Point center, float radius) const
-{
-    if (contaminationWidth == 0)
-    {
-        return {0, 0, -1, -1};
-    }
-    const int height = static_cast<int>(contamination.size()) / contaminationWidth;
-    return {std::max(0, int(std::floor((center.x - radius) / conflictCell))),
-            std::max(0, int(std::floor((center.y - radius) / conflictCell))),
-            std::min(contaminationWidth - 1, int((center.x + radius) / conflictCell)),
-            std::min(height - 1, int((center.y + radius) / conflictCell))};
-}
 
 bool WorldSociety::IsHive(int index) const
 {
@@ -49,7 +23,36 @@ const char* WorldSociety::AttackPatternName(int pattern) const
 {
     static const char* names[] = {"대기",      "횡베기",    "관통 찌르기", "정화 화염",
                                   "도약 습격", "포자 투사", "분쇄 강타",   "감염 포낭"};
-    return names[std::clamp(pattern, 0, 7)];
+    if (pattern >= 0 && pattern < FirstMagicPattern)
+    {
+        return names[pattern];
+    }
+    const auto* spell = FindConflictAttack(pattern);
+    return spell ? spell->spellName.c_str() : names[0];
+}
+
+const WorldSociety::ConflictAttack* WorldSociety::NpcMagic(int pattern) const
+{
+    return pattern >= FirstMagicPattern ? FindConflictAttack(pattern) : nullptr;
+}
+
+const WorldSociety::ConflictAttack* WorldSociety::FindConflictAttack(int pattern) const
+{
+    if (pattern <= 0 || pattern > LastMagicPattern)
+    {
+        return nullptr;
+    }
+    const auto& attack = conflictAttacks[pattern];
+    return pattern < FirstMagicPattern || !attack.spellName.empty() ? &attack : nullptr;
+}
+
+std::string WorldSociety::AttackTechniqueName(const Npc& npc, int pattern) const
+{
+    if (pattern > 0 && pattern == npc.signatureAttack)
+    {
+        return npc.name + "의 " + AttackPatternName(pattern);
+    }
+    return AttackPatternName(pattern);
 }
 
 void WorldSociety::LoadConflict(const std::string& root, const std::string& file,
@@ -78,12 +81,12 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
                               Require(knightFaction >= 0 && hiveFaction >= 0 &&
                                           knightFaction != hiveFaction,
                                       "conflict requires distinct knight and hive factions");
-                              conflictCell = row.Number(2, 8);
-                              spreadRate = row.Number(.005f, .3f);
-                              scarSeconds = row.Number(5, 180);
-                              contaminationWidth = int(std::ceil(level.width / conflictCell));
-                              contamination.resize(contaminationWidth *
-                                                   int(std::ceil(level.height / conflictCell)));
+                              // The former terrain grid dimensions still define legacy saves.
+                              const float cellSize = row.Number(2, 8);
+                              row.Number(.005f, .3f);
+                              legacyWarScarSeconds = row.Number(5, 180);
+                              legacyWarCellCount = int(std::ceil(level.width / cellSize)) *
+                                                   int(std::ceil(level.height / cellSize));
                           }
                           else if (command == "attack")
                           {
@@ -96,6 +99,10 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
                               a.windup = row.Number(.3f, 3);
                               a.cooldown = row.Number(.5f, 10);
                               a.damage = row.Number(.1f, 3);
+                              if (pattern <= 3)
+                              {
+                                  a.shape = pattern == 2 ? AttackShape::Line : AttackShape::Cone;
+                              }
                           }
                           else if (command == "unit")
                           {
@@ -107,19 +114,10 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
                           }
                           else if (command == "seed")
                           {
-                              Require(!contamination.empty(), "conflict rules must precede seed");
-                              const float x = row.Number(0, float(level.width - 1));
-                              const float y = row.Number(0, float(level.height - 1));
-                              const float radius = row.Number(1, 30);
-                              for (int i = 0; i < int(contamination.size()); ++i)
-                              {
-                                  const float cx = (i % contaminationWidth + .5f) * conflictCell;
-                                  const float cy = (i / contaminationWidth + .5f) * conflictCell;
-                                  if (std::hypot(cx - x, cy - y) <= radius)
-                                  {
-                                      contamination[i].density = .8f;
-                                  }
-                              }
+                              Require(seen.count("rules"), "conflict rules must precede seed");
+                              row.Number(0, float(level.width - 1));
+                              row.Number(0, float(level.height - 1));
+                              row.Number(1, 30);
                           }
                           else
                           {
@@ -131,13 +129,58 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
     {
         Require(seen.count("attack:" + std::to_string(pattern)) != 0, "missing attack pattern");
     }
-    for (const auto& n : npcs)
+    std::map<std::string, std::vector<int>> spellsByRole;
+    for (const auto& spell : level.npcMagic)
+    {
+        Require(spell.pattern >= FirstMagicPattern && spell.pattern <= LastMagicPattern,
+                "invalid npc magic pattern");
+        const auto shape = spell.shape == "line" ? AttackShape::Line
+                           : spell.shape == "cone" ? AttackShape::Cone
+                           : spell.shape == "nova" ? AttackShape::Nova
+                                                   : AttackShape::Area;
+        conflictAttacks[spell.pattern] = {spell.range, spell.radius, spell.windup, spell.cooldown,
+                                         spell.damage, spell.name, spell.color, spell.visual, shape};
+        spellsByRole[spell.role].push_back(spell.pattern);
+    }
+    for (auto& entry : spellsByRole)
+    {
+        std::sort(entry.second.begin(), entry.second.end());
+    }
+    for (auto& n : npcs)
     {
         Require(seen.count("unit:" + n.id) != 0, "missing unit profile: " + n.id);
         Require(n.faction != hiveFaction || n.combatClass >= 4, "hive requires biological profile");
         Require(n.faction == hiveFaction || n.combatClass <= 3, "invalid human combat profile");
         Require(n.faction == knightFaction || n.combatClass != 3,
                 "only the knight faction uses purification units");
+
+        std::uint32_t identity = 2166136261u;
+        for (unsigned char byte : n.id)
+        {
+            identity = (identity ^ byte) * 16777619u;
+        }
+        n.signatureStyle = float(identity & 0xffffu) / 65535.f;
+        n.signatureAttack = n.combatClass;
+        if (n.signatureAttack == 0)
+        {
+            const bool measured = n.role == "healer" || n.role == "scholar" ||
+                                  n.traits[3] + n.signatureStyle * .3f > n.traits[0];
+            n.signatureAttack = measured ? 2 : 1;
+        }
+        const auto spells = spellsByRole.find(n.role);
+        if (n.combatClass <= 2 && spells != spellsByRole.end())
+        {
+            const auto& patterns = spells->second;
+            const int start = static_cast<int>(identity % patterns.size());
+            n.spellCount = std::min(static_cast<int>(patterns.size()),
+                                    2 + static_cast<int>((identity >> 16) % 3));
+            for (int slot = 0; slot < n.spellCount; ++slot)
+            {
+                n.spellRoster[slot] = patterns[(start + slot) % patterns.size()];
+            }
+            n.weaponAttack = n.signatureAttack;
+            n.signatureAttack = n.spellRoster.front();
+        }
     }
     diplomacy[knightFaction][hiveFaction] = diplomacy[hiveFaction][knightFaction] = -100;
     conflictObjectives.clear();
@@ -158,187 +201,4 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
         }
     }
     conflictEnabled = true;
-}
-
-void WorldSociety::BurnContamination(Point center, float radius, int actor)
-{
-    int changed = 0;
-    const float reach = radius + conflictCell * .5f;
-    const auto bounds = ContaminationBounds(center, reach);
-    for (int y = bounds.top; y <= bounds.bottom; ++y)
-    {
-        for (int x = bounds.left; x <= bounds.right; ++x)
-        {
-            auto& cell = contamination[y * contaminationWidth + x];
-            const float dx = (x + .5f) * conflictCell - center.x;
-            const float dy = (y + .5f) * conflictCell - center.y;
-            if (cell.density > .01f && dx * dx + dy * dy <= reach * reach)
-            {
-                ++changed;
-                cell.density = 0;
-                cell.scar = scarSeconds;
-                cell.fire = 3;
-            }
-        }
-    }
-    if (changed)
-    {
-        Record("contamination_burn", npcs[actor].id, "terrain", std::to_string(changed), "0",
-               "소각으로 오염 제거 · 재확산 지연");
-    }
-}
-
-void WorldSociety::PrepareConflictTopology(const RandomLevelMap& map)
-{
-    contaminationStand.clear();
-    contaminationEdges.clear();
-    contaminationRegions.clear();
-    if (!conflictEnabled)
-    {
-        return;
-    }
-    PROFILE_SCOPE(ConflictTopology);
-    Profile::Add(Profile::Metric::ConflictTopologyBuilds);
-    contaminationStand.resize(contamination.size());
-    contaminationEdges.resize(contamination.size());
-    contaminationRegions.resize(regions.size());
-    contaminationNext.resize(contamination.size());
-    for (int i = 0; i < int(contamination.size()); ++i)
-    {
-        const float x = (i % contaminationWidth + .5f) * conflictCell;
-        const float y = (i / contaminationWidth + .5f) * conflictCell;
-        contaminationStand[i] = map.CanStand(x, y);
-    }
-    for (std::size_t r = 0; r < regions.size(); ++r)
-    {
-        const auto& region = regions[r];
-        const auto bounds = ContaminationBounds({region.x, region.y}, 15);
-        for (int y = bounds.top; y <= bounds.bottom; ++y)
-        {
-            for (int x = bounds.left; x <= bounds.right; ++x)
-            {
-                const float dx = (x + .5f) * conflictCell - region.x;
-                const float dy = (y + .5f) * conflictCell - region.y;
-                if (dx * dx + dy * dy < 15 * 15)
-                {
-                    contaminationRegions[r].push_back(y * contaminationWidth + x);
-                }
-            }
-        }
-    }
-}
-
-void WorldSociety::TickContamination(float dt, WorldSimulation& world, const RandomLevelMap& map)
-{
-    if (!conflictEnabled)
-    {
-        return;
-    }
-    PROFILE_SCOPE(ConflictField);
-    conflictClock += dt;
-    if (conflictClock < 1)
-    {
-        return;
-    }
-    // Fixed simulation seconds, independent of view culling and accelerated calendar time.
-    conflictClock -= 1;
-    if (contaminationStand.size() != contamination.size())
-    {
-        PrepareConflictTopology(map);
-    }
-    auto& next = contaminationNext;
-    next = contamination;
-    int dirty = 0, burning = 0;
-    const std::array<int, 4> offsets{-1, 1, -contaminationWidth, contaminationWidth};
-    for (int i = 0; i < int(contamination.size()); ++i)
-    {
-        auto& cell = next[i];
-        cell.fire = std::max(0.f, cell.fire - 1);
-        cell.scar = std::max(0.f, cell.scar - 1);
-        if (!contaminationStand[i])
-        {
-            cell.density = 0;
-            continue;
-        }
-        if (cell.scar <= 0)
-        {
-            float sourceDensity = contamination[i].density;
-            for (int direction = 0; direction < static_cast<int>(offsets.size()); ++direction)
-            {
-                const int j = i + offsets[direction];
-                if (j < 0 || j >= int(contamination.size()) ||
-                    contamination[j].density - .45f <= sourceDensity ||
-                    std::abs(j % contaminationWidth - i % contaminationWidth) > 1)
-                {
-                    continue;
-                }
-                // Cache line of travel when a neighboring cell can actually spread here.
-                const auto passable = static_cast<unsigned char>(1u << direction);
-                const auto checked = static_cast<unsigned char>(1u << (direction + 4));
-                auto& edges = contaminationEdges[i];
-                if (!(edges & checked))
-                {
-                    edges |= checked;
-                    if (map.CanTravel((i % contaminationWidth + .5f) * conflictCell,
-                                      (i / contaminationWidth + .5f) * conflictCell,
-                                      (j % contaminationWidth + .5f) * conflictCell,
-                                      (j / contaminationWidth + .5f) * conflictCell))
-                    {
-                        edges |= passable;
-                    }
-                }
-                if (edges & passable)
-                {
-                    sourceDensity = contamination[j].density - .45f;
-                }
-            }
-            cell.density = std::min(1.f, cell.density + sourceDensity * spreadRate);
-        }
-        dirty += cell.density > .02f;
-        burning += cell.fire > 0;
-    }
-    contamination.swap(next);
-    for (int i = 0; i < int(npcs.size()); ++i)
-    {
-        auto& n = npcs[i];
-        if (!n.Alive())
-        {
-            continue;
-        }
-        const int cell = int(n.y / conflictCell) * contaminationWidth + int(n.x / conflictCell);
-        if (cell < 0 || cell >= int(contamination.size()))
-        {
-            continue;
-        }
-        if (IsHive(i) && contamination[cell].fire > 0)
-        {
-            Damage(-1, i, 4, world, "정화 화염");
-        }
-        if (IsHive(i) && n.combatClass == 7 && contamination[cell].scar <= 0)
-        {
-            contamination[cell].density = std::min(1.f, contamination[cell].density + .12f);
-        }
-    }
-    for (std::size_t r = 0; r < regions.size(); ++r)
-    {
-        auto& region = regions[r];
-        float sum = 0;
-        const auto& cells = contaminationRegions[r];
-        for (int i : cells)
-        {
-            sum += contamination[i].density;
-        }
-        region.hive = cells.empty() ? 0 : sum / static_cast<float>(cells.size());
-        if (world.Minute() != minute)
-        {
-            const auto* state = world.FindRegion(region.id);
-            if (state)
-            {
-                world.ChangeRegion(region.id, 0, region.hive - state->infection, "contamination",
-                                   "오염 지대의 실제 피복률 반영");
-            }
-        }
-    }
-    Profile::Set(Profile::Metric::ContaminatedCells, dirty);
-    Profile::Set(Profile::Metric::BurningCells, burning);
 }

@@ -158,6 +158,8 @@
     <ClInclude Include="Math3D.h" />
     <ClInclude Include="WorldRenderer3D.h" />
     <ClInclude Include="WorldShaders3D.h" />
+    <ClInclude Include="WorldEffects3D.h" />
+    <ClInclude Include="SkillVisuals.h" />
     <ClInclude Include="MeshCache3D.h" />
     <ClInclude Include="Platform.h" />
     <ClInclude Include="ResourceLibrary3D.h" />
@@ -203,6 +205,8 @@
     <ClCompile Include="Actor.cpp" />
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="LevelOne.cpp" />
+    <ClCompile Include="LevelOneSkills.cpp" />
+    <ClCompile Include="SkillVisuals.cpp" />
     <ClCompile Include="LevelData.cpp" />
     <ClCompile Include="WorldSimulation.cpp" />
     <ClCompile Include="LevelOneEcology.cpp" />

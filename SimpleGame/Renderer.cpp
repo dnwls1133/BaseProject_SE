@@ -258,8 +258,12 @@ void Renderer::Resize(int w, int h)
     texture(sceneTexture, width, height);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTexture, 0);
     valid = valid && glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    bloomWidth = std::max(1, width / 4);
-    bloomHeight = std::max(1, height / 4);
+    // Half-size bloom resolves thin streaks. Cap its texel count for larger windows.
+    constexpr double bloomPixelBudget = 384000;
+    const double bloomScale =
+        std::min(.5, std::sqrt(bloomPixelBudget / (double(width) * height)));
+    bloomWidth = std::max(1, static_cast<int>(width * bloomScale));
+    bloomHeight = std::max(1, static_cast<int>(height * bloomScale));
     glGenFramebuffers(2, bloomFbo);
     for (int i = 0; i < 2; ++i)
     {
@@ -284,6 +288,7 @@ void Renderer::Begin(float t, Point worldOffset)
     Profile::Set(Profile::Metric::ViewWidth, width);
     Profile::Set(Profile::Metric::ViewHeight, height);
     Profile::Set(Profile::Metric::MsaaSamples, samples);
+    Profile::Set(Profile::Metric::BloomPixels, double(bloomWidth) * bloomHeight);
     Profile::Set(Profile::Metric::TargetBytes,
                  double(width) * height * (8 * (samples + 1) + 4 * samples) + 2048.0 * 2048 * 4 +
                      double(bloomWidth) * bloomHeight * 16);
@@ -507,13 +512,16 @@ void Renderer::FinishScene()
     glViewport(0, 0, bloomWidth, bloomHeight);
     glUseProgram(blurProgram);
     glUniform1i(glGetUniformLocation(blurProgram, "sourceImage"), 0);
+    // Keep a usable halo width in screen pixels as the bloom target changes size.
+    const float blurX = std::max(1.f / bloomWidth, 3.2f / width);
+    const float blurY = std::max(1.f / bloomHeight, 3.2f / height);
     for (int i = 0; i < 2; ++i)
     {
         glBindFramebuffer(GL_FRAMEBUFFER, bloomFbo[i]);
         glBindTexture(GL_TEXTURE_2D, i ? bloomTexture[0] : sceneTexture);
         glUniform1i(glGetUniformLocation(blurProgram, "extractLight"), i == 0 ? 1 : 0);
-        glUniform2f(glGetUniformLocation(blurProgram, "direction"), i ? 0.f : 1.f / bloomWidth,
-                    i ? 1.f / bloomHeight : 0.f);
+        glUniform2f(glGetUniformLocation(blurProgram, "direction"), i ? 0.f : blurX,
+                    i ? blurY : 0.f);
         Fullscreen(blurProgram);
         Profile::GpuMarker(4 + i);
     }

@@ -163,7 +163,17 @@ uniform int extractLight;
 vec3 sampleLight(vec2 p)
 {
     vec3 c = texture(sourceImage, p).rgb;
-    return extractLight == 1 ? max(c - vec3(.82), 0.) : c;
+    if (extractLight != 1)
+    {
+        return c;
+    }
+    // A soft threshold preserves the hue of fire and tinted highlights in HDR.
+    const float threshold = .84;
+    const float knee = .25;
+    float peak = max(c.r, max(c.g, c.b));
+    float ramp = clamp(peak - threshold + knee, 0.0, 2.0 * knee);
+    float contribution = max(peak - threshold, ramp * ramp / (4.0 * knee));
+    return c * (contribution / max(peak, .0001));
 }
 
 void main()
@@ -215,7 +225,9 @@ vec3 antialias()
 
 void main()
 {
-    vec3 c = antialias() + texture(bloom, uv).rgb * .40;
+    vec3 glow = texture(bloom, uv).rgb;
+    float glowPeak = max(glow.r, max(glow.g, glow.b));
+    vec3 c = antialias() + glow * (.52 / (1.0 + .22 * glowPeak));
     float light = luma(c);
     c = mix(vec3(light), c, .90);
     c *= mix(vec3(.86, .99, 1.055), vec3(1.06, 1.015, .94), smoothstep(.08, .65, light));

@@ -159,3 +159,16 @@ A* 탐색 노드/예산 대기/실패/부분 경로, 그림자 인스턴스, 작
 ## 지속 목표 계측 — 2026-10-21
 - cpu_npc_goal_planning_ms: 목표 유지/완료 판단, 알려진 작업장 후보 평가와 단계 선택 시간. npc_plan_transition_count: 실제 실행 단계 전환 횟수. 부모 NpcLife 시간과 중복 합산하지 않는다.
 - society_change의 npc_goal_selected/npc_plan_stage에 계획 ID와 원인·판단 값을 기록한다. 모니터의 behavior_model, plan 및 계약 담당자 필드로 실행 버전과 정체 지점을 구분한다. 성능 실측 전이다.
+
+## 3D 시각 효과 계측
+
+`world_3d_vfx_instance_count`는 반투명 효과 배치에 제출한 쿼드 개수다. 효과가 있는
+프레임에는 그림자 패스 이후 본 월드 패스에서 한 번의 인스턴스 호출로 제출한다.
+`cpu_world_3d_vfx_submit_ms`는 이때의 버퍼 업로드와 GL 명령 제출 시간이며
+`cpu_world_3d_ms`에 포함된다. 셰이더와 효과의 GPU 비용은 같은 구성과 시점에서
+`gpu_world_ms`로 비교한다.
+
+블룸과 스킬 조명 보강 후에는 `postprocess_bloom_pixel_count`로 가로·세로 버퍼의
+픽셀 수를, `world_3d_vfx_light_count`로 실제 월드 패스에 전달된 순간 광원 수를 확인한다.
+블룸은 수평·수직 GPU 구간을 각각 비교한다. 셰이더·입자·순간 광원 비용은 기존
+`gpu_world_ms`에 포함된다.
