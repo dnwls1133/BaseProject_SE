@@ -8,6 +8,20 @@ namespace
 {
 using Effect = PlayerSkillDefinition::Effect;
 
+std::string FitSkillLabel(Renderer& renderer, std::string text, float width, int size)
+{
+    while (!text.empty() && renderer.TextWidth(text, size) > width)
+    {
+        std::size_t cut = text.size() - 1;
+        while (cut > 0 && (static_cast<unsigned char>(text[cut]) & 0xc0) == 0x80)
+        {
+            --cut;
+        }
+        text.resize(cut);
+    }
+    return text;
+}
+
 Point SkillEndpoint(const RandomLevelMap& map, Point origin, Point direction, float range,
                     bool checkClearance)
 {
@@ -64,6 +78,64 @@ Point Along(Point origin, Point direction, float amount)
 }
 } // namespace
 
+bool LevelOne::SkillLearned(const std::string& id) const
+{
+    return learnedSkills.find(id) != learnedSkills.end();
+}
+
+int LevelOne::AvailableSkillPoints() const
+{
+    return std::max(0, (stats.level - 1) * 3 - static_cast<int>(learnedSkills.size()));
+}
+
+std::string LevelOne::SkillUnlockReason(int slot) const
+{
+    const auto& skill = content.playerSkills[slot];
+    if (skill.id.empty())
+    {
+        return "빈 기술";
+    }
+    if (SkillLearned(skill.id))
+    {
+        return "배움 완료";
+    }
+    const int requiredLevel = 2 + (slot / LevelData::PlayerSkillsPerPage) * 2;
+    if (stats.level < requiredLevel)
+    {
+        return "레벨 " + std::to_string(requiredLevel) + " 필요";
+    }
+    if (slot >= LevelData::PlayerSkillsPerPage)
+    {
+        const auto& parent = content.playerSkills[slot - LevelData::PlayerSkillsPerPage];
+        const auto previous = learnedSkills.find(parent.id);
+        if (previous == learnedSkills.end())
+        {
+            return "선행 " + parent.name;
+        }
+        if (previous->second < 3)
+        {
+            return "선행 숙련 " + std::to_string(previous->second) + "/3";
+        }
+    }
+    return AvailableSkillPoints() > 0 ? "" : "기술 포인트 부족";
+}
+
+void LevelOne::LearnPlayerSkill(int slot)
+{
+    const auto reason = SkillUnlockReason(slot);
+    if (!reason.empty())
+    {
+        Notify(reason);
+        return;
+    }
+    const auto& skill = content.playerSkills[slot];
+    learnedSkills.emplace(skill.id, 0);
+    Profile::Event("player_skill_learned",
+                   "skill=" + skill.id + " points_remaining=" +
+                       std::to_string(AvailableSkillPoints()));
+    Notify(skill.name + " 습득 · T로 기술 트리를 닫고 사용하세요.");
+}
+
 void LevelOne::ResetPlayerSkills()
 {
     mana = static_cast<float>(content.maximumMana);
@@ -71,6 +143,7 @@ void LevelOne::ResetPlayerSkills()
     playerCast = {};
     wardTime = wardReduction = 0;
     skillPage = 0;
+    skillTreeShown = false;
     skillPageCount = 1;
     for (int slot = 0; slot < LevelData::PlayerSkillSlots; ++slot)
     {
@@ -86,6 +159,11 @@ void LevelOne::TryPlayerSkill(int slot)
     const auto& skill = content.playerSkills[slot];
     if (skill.id.empty() || playerCast.slot >= 0 || attackTime > 0)
     {
+        return;
+    }
+    if (!SkillLearned(skill.id))
+    {
+        Notify("아직 배우지 않은 기술입니다. [T] 기술 트리에서 확인하세요.");
         return;
     }
     if (skillCooldowns[slot] > 0)
@@ -172,6 +250,13 @@ void LevelOne::UpdatePlayerSkills(float dt)
 void LevelOne::ResolvePlayerSkill(const PlayerSkillDefinition& skill)
 {
     PROFILE_SCOPE(Combat);
+    if (playerCast.applications == 1)
+    {
+        auto& mastery = learnedSkills.at(skill.id);
+        mastery = std::min(1000000, mastery + 1);
+        Profile::Event("player_skill_mastery",
+                       "skill=" + skill.id + " uses=" + std::to_string(mastery));
+    }
     if (skill.effect == Effect::Ward)
     {
         wardTime = skill.size;
@@ -508,14 +593,23 @@ void LevelOne::DrawPlayerSkillHud(Renderer& r) const
     constexpr int perPage = LevelData::PlayerSkillsPerPage;
     const int first = skillPage * perPage;
     const float width = std::min(r.Width() - 36.f, float(perPage) * 143 + 12);
-    const float top = r.Height() - 217.f;
+    const float top = r.Height() - (skillTreeShown ? 257.f : 217.f);
+    if (skillTreeShown)
+    {
+        r.Panel(18, top - 48, width, 44);
+        r.Text(26, top - 31, "기술 트리 · 남은 포인트 " +
+                   std::to_string(AvailableSkillPoints()) + " · 1~6 습득 · T 닫기",
+               Color(.96f, .81f, .53f), 13);
+        r.Text(26, top - 13, "각 열은 성장 가지 · 다음 단계는 선행 기술 3회 사용 · 습득 비용 1",
+               Color(.77f, .80f, .80f), 12);
+    }
     const float step = (width - 14) / perPage;
     const Color ink(.94f, .92f, .86f), muted(.72f, .75f, .73f), blue(.52f, .70f, 1.f);
     r.Panel(18, top, width, 81);
     const std::string label = "마력 " + std::to_string(static_cast<int>(mana)) + " / " +
                               std::to_string(content.maximumMana);
     r.Text(26, top + 20, label, blue, 13);
-    const std::string page = "[ ] 기술 " + std::to_string(skillPage + 1) + " / " +
+    const std::string page = "[T] 트리 · [ ] 기술 " + std::to_string(skillPage + 1) + " / " +
                              std::to_string(skillPageCount);
     const float pageX = 18 + width - 10.f - r.TextWidth(page, 13);
     r.Text(pageX, top + 20, page, muted, 13);
@@ -538,7 +632,8 @@ void LevelOne::DrawPlayerSkillHud(Renderer& r) const
         }
         const float cooldown = skillCooldowns[slot];
         const bool casting = playerCast.slot == slot;
-        const bool ready = cooldown <= 0 && mana >= skill.mana;
+        const bool learned = SkillLearned(skill.id);
+        const bool ready = learned && cooldown <= 0 && mana >= skill.mana;
         const Color availability = casting || ready ? ink : muted;
         const Color accent = casting ? Color(.9f, .74f, .45f)
                             : skill.mana > 0 ? blue
@@ -547,16 +642,19 @@ void LevelOne::DrawPlayerSkillHud(Renderer& r) const
         r.Rect(x, top + 30, 2, 42, accent);
         const std::string key = std::to_string(local + 1);
         const std::string title = key + " " + skill.name;
-        r.Text(x + 5, top + 46, r.TextWidth(title, 13) <= step - 10 ? title : key,
-               availability, 13);
-        const std::string state = casting ? "시전 중"
-                                  : cooldown > 0 ? std::to_string(int(std::ceil(cooldown))) + "초"
-                                  : !ready ? "마력 부족"
-                                  : skill.mana != 0 ? "MP " + std::to_string(skill.mana) : "사용 가능";
-        if (r.TextWidth(state, 12) <= step - 10)
+        r.Text(x + 5, top + 46, FitSkillLabel(r, title, step - 10, 13), availability, 13);
+        const std::string unlock = SkillUnlockReason(slot);
+        std::string state = !learned ? "미습득 · T 확인"
+                            : casting ? "시전 중"
+                            : cooldown > 0 ? std::to_string(int(std::ceil(cooldown))) + "초"
+                            : !ready ? "마력 부족"
+                            : skill.mana != 0 ? "MP " + std::to_string(skill.mana) : "사용 가능";
+        if (skillTreeShown)
         {
-            r.Text(x + 5, top + 64, state, availability, 12);
+            state = learned ? "숙련 " + std::to_string(learnedSkills.at(skill.id)) + "회"
+                            : unlock.empty() ? "1 포인트로 배우기" : unlock;
         }
+        r.Text(x + 5, top + 64, FitSkillLabel(r, state, step - 10, 12), availability, 12);
         x += step;
     }
 }

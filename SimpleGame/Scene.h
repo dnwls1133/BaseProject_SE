@@ -12,10 +12,7 @@ class Scene
     class Node
     {
       public:
-        void SetTransform3D(const Mat4& value)
-        {
-            local3D = value;
-        }
+        void SetTransform3D(const Mat4& value);
 
         void SetActive(bool value)
         {
@@ -46,6 +43,7 @@ class Scene
       private:
         friend class Scene;
         explicit Node(Scene* owner, std::string name, bool screenSpace);
+        void InvalidateTransform3D();
         Scene* owner;
         Node* parent = nullptr;
         std::string name;
@@ -55,7 +53,8 @@ class Scene
         SceneRect clip;
         std::vector<std::unique_ptr<Node>> children;
         Mat4 local3D, world3D;
-        Mat4 cachedTransform;
+        bool hasLocalTransform = false, hasWorldTransform = false;
+        bool transformDirty = true;
         Vec3 cachedPosition, cachedMinimum, cachedMaximum, worldMinimum, worldMaximum;
         bool boundsCached = false;
         SceneRect bounds;
@@ -109,6 +108,6 @@ class Scene
     void ApplyStates(Node& node, bool active, bool visible);
     void UpdateNode(Node& node, float dt);
     void Prune(Node& node);
-    void RefreshBounds(Node& node, Point worldOffset, const Renderer& renderer);
+    void RefreshBounds(Node& node, Point worldOffset, const Camera3D* camera);
     void Collect(Node& node, SceneRect clip);
 };

@@ -617,6 +617,9 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
                 enemy.flash = .18f;
                 ++hits;
                 n.damageDealt += before - enemy.health;
+                society.AwardCombatExperience(static_cast<int>(npcIndex),
+                                               3 + (before - enemy.health) / 3,
+                                               enemy.health == 0);
                 SpawnNumber(enemy.x, enemy.y, .8f, "-" + std::to_string(before - enemy.health),
                             false);
                 society.WildlifeRecord(n.id, "monster_" + std::to_string(candidate.second),
@@ -684,6 +687,8 @@ bool LevelOne::UpdateCitizenWildlife(WorldSociety::Npc& n, float dt)
             e.flash = .18f;
             ++n.attackHits;
             n.damageDealt += before - e.health;
+            society.AwardCombatExperience(static_cast<int>(npcIndex),
+                                           3 + (before - e.health) / 3, e.health == 0);
             n.lastAttack = "monster_" + std::to_string(n.wildTarget) + ": hit " +
                            std::to_string(before - e.health);
             SpawnNumber(e.x, e.y, .8f, "-" + std::to_string(before - e.health), false);

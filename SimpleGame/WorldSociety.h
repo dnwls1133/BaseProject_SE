@@ -102,6 +102,8 @@ class WorldSociety
         float damageDealt = 0;
         std::string lastAttack;
         // Signature comes from the authored unit and its stable identity.
+        int combatExperience = 0, combatLevel = 1, combatPoints = 0, combatMastery = 0;
+        std::uint32_t learnedAttacks = 0;
         int signatureAttack = 0;
         int weaponAttack = 0; // Physical fallback when the signature is a spell.
         std::array<int, 4> spellRoster{};
@@ -167,6 +169,8 @@ class WorldSociety
         }
     };
 
+    void AwardCombatExperience(int index, int amount, bool victory = false);
+    bool HasLearnedAttack(const Npc& npc, int pattern) const;
     const ConflictAttack* NpcMagic(int pattern) const;
     int ChooseConflictAttack(const Npc& npc, Point goal, const RandomLevelMap& map) const;
     bool CanBeginConflictAttack(const Npc& npc, int pattern, Point goal,
@@ -555,7 +559,14 @@ class WorldSociety
     static const char* QuestStatus(QuestState state);
 
   private:
-    static constexpr int MaxNpcCount = 160;
+    static constexpr int MaxNpcCount = 256;
+    struct CombatLesson
+    {
+        int faction = -1, pattern = 0, level = 2, mastery = 0, prerequisite = 0;
+    };
+    std::vector<CombatLesson> combatLessons;
+    int BasicAttack(const Npc& npc) const;
+    void LearnCombatTechniques(Npc& npc);
     static constexpr int FirstMagicPattern = 8;
     static constexpr int LastMagicPattern = 31;
     std::array<ConflictAttack, LastMagicPattern + 1> conflictAttacks;
@@ -575,7 +586,7 @@ class WorldSociety
                            Point player);
     void WriteConflict(std::ostream& out) const;
     bool ReadConflict(const std::string& command, ContentData::Row& row);
-    void FinishConflictRestore() const;
+    void FinishConflictRestore();
     std::vector<Npc> npcs;
     std::vector<Faction> factions;
     std::vector<Region> regions;

@@ -24,7 +24,7 @@
 
 Visual Studio 빌드와 CMake 빌드·설치는 `tools/world_monitor/monitor.html`을 실행 파일 옆 `Data/WorldMonitor/monitor.html`로 배포한다. 시연용 실행 파일을 전달할 때는 같은 출력 폴더의 `Data` 디렉터리를 함께 전달한다. 자동 관측에는 Python 설치가 필요 없다.
 
-게임은 약 1초마다 완결된 상태 JSON을 발행한다. HTTP 서버는 현재 실행에서 발행한 마지막 JSON을 메모리에서 읽는다. 별도 작업 스레드는 같은 상태를 실행 파일 옆 `Logs/WorldMonitor/snapshot.json`에 임시 파일→교체 방식으로 저장한다. 두 스레드 모두 월드 객체를 직접 읽지 않으며, 밀린 저장 요청은 최신 샘플로 교체한다. 일시정지, 능력치 창, 사망 상태도 첫 레벨 Update 호출이 유지되면 갱신한다.
+게임은 약 1초마다 상태를 복사해 작업 스레드에 넘긴다. 작업 스레드는 JSON을 만들어 현재 실행의 HTTP 응답으로 발행하고, 실행 파일 옆 `Logs/WorldMonitor/snapshot.json`을 임시 파일→교체 방식으로 갱신한다. HTTP 서버는 발행된 최신 JSON을 메모리에서 읽는다. 두 스레드 모두 월드 객체를 직접 읽지 않으며, 밀린 저장 요청은 최신 샘플로 교체한다. 일시정지, 능력치 창, 사망 상태도 첫 레벨 Update 호출이 유지되면 갱신한다.
 
 ### 저장된 스냅샷 수동 관측
 
@@ -53,7 +53,7 @@ py -3 tools/world_monitor/serve.py --port 8766 --snapshot-dir "C:\게임실행�
 - 개체 수: 전체/생존/사망 NPC 및 몬스터, 활성 몬스터 수. 시체가 남아 있어도 생존 수에 포함하지 않는다.
 - 세력 보급/지지/구성원, 세력 간 관계 수치(JSON), 양측 약속의 종류/단계/화물/대금, 진행 중 원정, 인과관계 ID가 있는 최근 세계 사건, 지도상 위치. 검색/세력/생존 필터와 NPC 상세 조회, JSON 다운로드를 제공한다.
 - JSON schema_version=1. session_id는 프로세스 ID, sequence는 세션 내 샘플 순번, sampled_at_unix_ms는 실제 수집 시각, world_minute는 세계 시각이다. 누락된 지역 측정값은 null이다. monsters의 ID는 기존 배열 인덱스 기반이라 맵 재생성 사이의 영속 ID는 아니다.
-- cpu_world_monitor_snapshot_ms는 게임 스레드의 JSON 구성·제출 비용이다. 파일 쓰기와 HTTP 응답은 별도 작업 스레드에서 처리한다. 파일 저장 실패는 콘솔의 world_monitor_write_error로 확인한다. 스냅샷은 세이브와 별개다.
+- cpu_world_monitor_snapshot_ms는 게임 스레드의 상태 수집·제출 비용이다. JSON 구성, 파일 쓰기와 HTTP 응답은 작업 스레드에서 처리한다. 파일 저장 실패는 콘솔의 world_monitor_write_error로 확인한다. 스냅샷은 세이브와 별개다.
 
 ## 직접 확인할 항목
 

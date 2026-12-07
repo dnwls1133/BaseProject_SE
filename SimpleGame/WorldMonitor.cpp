@@ -18,10 +18,13 @@
 #include <chrono>
 #include <condition_variable>
 #include <fstream>
+#include <iomanip>
 #include <iostream>
 #include <iterator>
+#include <locale>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <stdexcept>
 #include <string_view>
 #include <thread>
@@ -29,8 +32,307 @@
 
 namespace
 {
-using Snapshot = std::shared_ptr<const std::string>;
-Snapshot latestSnapshot;
+std::shared_ptr<const std::string> latestSnapshot;
+
+struct JsonString
+{
+    std::string_view value;
+};
+
+std::ostream& operator<<(std::ostream& out, JsonString text)
+{
+    constexpr char hex[] = "0123456789abcdef";
+    out.put('"');
+    for (unsigned char c : text.value)
+    {
+        if (c == '"' || c == '\\')
+        {
+            out.put('\\');
+        }
+        if (c < 32)
+        {
+            const char escape[] = {'\\', 'u', '0', '0', hex[c >> 4], hex[c & 15]};
+            out.write(escape, sizeof(escape));
+        }
+        else
+        {
+            out.put(static_cast<char>(c));
+        }
+    }
+    return out.put('"');
+}
+
+struct JsonNullableId
+{
+    const std::optional<std::string>& value;
+};
+
+std::ostream& operator<<(std::ostream& out, JsonNullableId id)
+{
+    if (id.value)
+    {
+        return out << JsonString{*id.value};
+    }
+    return out << "null";
+}
+
+template<typename Rows, typename Write>
+void WriteArray(std::ostream& out, const Rows& rows, Write write)
+{
+    out.put('[');
+    bool comma = false;
+    for (const auto& row : rows)
+    {
+        if (comma)
+        {
+            out.put(',');
+        }
+        comma = true;
+        write(out, row);
+    }
+    out.put(']');
+}
+
+void WriteLife(std::ostream& out, const WorldMonitor::Life& l)
+{
+    const auto& plan = l.plan;
+    out << ",\"plan\":{\"id\":" << plan.id << ",\"goal\":" << JsonString{plan.goal}
+        << ",\"stage\":" << JsonString{plan.stage} << ",\"blocked_reason\":"
+        << JsonString{plan.blocked} << ",\"outcome\":" << JsonString{plan.outcome}
+        << ",\"waiting_seconds\":" << plan.waitingSeconds << ",\"steps_completed\":" << plan.steps
+        << ",\"started_minute\":" << plan.started << ",\"retry_minute\":" << plan.retryAt
+        << ",\"avoided_place\":" << JsonNullableId{plan.avoidedPlace} << '}';
+    out << ",\"life\":{\"task\":" << l.task << ",\"fatigue\":" << l.fatigue << ",\"satiation\":"
+        << l.satiation << ",\"social_need\":" << l.social << ",\"cargo_units\":" << l.cargo
+        << ",\"medicine_units\":" << l.medicine << ",\"partner\":" << JsonNullableId{l.partner}
+        << ",\"place\":" << JsonNullableId{l.place}
+        << ",\"delivery\":" << JsonNullableId{l.delivery}
+        << ",\"agreement_id\":" << l.agreement << ",\"progress_seconds\":" << l.progress
+        << ",\"stalled_seconds\":" << l.stalled << ",\"reason\":" << JsonString{l.reason}
+        << ",\"candidate_scores\":" << JsonString{l.decisionTrace}
+        << ",\"memory\":" << JsonString{l.lastMemory} << ",\"choices\":";
+    WriteArray(out, l.choices,
+               [](std::ostream& stream, const WorldMonitor::Choice& choice)
+               {
+                   stream << "{\"task\":" << choice.task
+                          << ",\"place\":" << JsonString{choice.place}
+                          << ",\"score\":" << choice.score
+                          << ",\"reason\":" << JsonString{choice.reason}
+                          << ",\"destination\":" << JsonNullableId{choice.destination} << '}';
+               });
+    out << '}';
+}
+
+void WriteNpc(std::ostream& out, const WorldMonitor::Npc& n)
+{
+    out << "{\"id\":" << JsonString{n.id} << ",\"name\":" << JsonString{n.name}
+        << ",\"role\":" << JsonString{n.role} << ",\"goal\":" << JsonString{n.goal}
+        << ",\"faction\":" << JsonString{n.faction} << ",\"region\":" << JsonString{n.region}
+        << ",\"alive\":" << n.alive << ",\"x\":" << n.x << ",\"y\":" << n.y
+        << ",\"health\":" << n.health << ",\"food_units\":" << n.food
+        << ",\"infection\":" << n.infection << ",\"action\":" << n.action
+        << ",\"activity\":" << JsonString{n.activity} << ",\"target_npc\":"
+        << JsonNullableId{n.targetNpc} << ",\"target_monster\":" << n.wildTarget
+        << ",\"windup_seconds\":" << n.windup << ",\"cooldown_seconds\":" << n.cooldown
+        << ",\"attack_attempts\":" << n.attackAttempts << ",\"attack_hits\":" << n.attackHits
+        << ",\"attack_misses\":" << n.attackMisses << ",\"damage_dealt\":" << n.damageDealt
+        << ",\"combat_class\":" << n.combatClass << ",\"attack_pattern\":" << n.attackPattern
+        << ",\"path_remaining_points\":" << n.pathRemaining << ",\"path_retry_seconds\":"
+        << n.pathRetry << ",\"path_failure_count\":" << n.pathFailures
+        << ",\"is_courier\":" << n.courier << ",\"courier_destination\":"
+        << JsonString{n.courierDestination} << ",\"last_attack\":" << JsonString{n.lastAttack}
+        << ",\"speech\":" << JsonString{n.speech} << ",\"known_regions\":" << n.knownRegions;
+    out << ",\"combat_level\":" << n.combatLevel
+        << ",\"combat_experience\":" << n.combatExperience
+        << ",\"combat_skill_points\":" << n.combatPoints
+        << ",\"combat_mastery\":" << n.combatMastery << ",\"learned_skills\":";
+    WriteArray(out, n.learnedSkills,
+               [](std::ostream& output, const std::string& skill)
+               {
+                   output << JsonString{skill};
+               });
+    if (n.life)
+    {
+        WriteLife(out, *n.life);
+    }
+    if (n.economy)
+    {
+        out << ",\"coins\":" << n.economy->coins << ",\"economic_order\":" << n.economy->order;
+    }
+    out << '}';
+}
+
+void WriteRegion(std::ostream& out, const WorldMonitor::Region& r)
+{
+    out << "{\"id\":" << JsonString{r.id} << ",\"name\":" << JsonString{r.name} << ",\"x\":" << r.x
+        << ",\"y\":" << r.y << ",\"is_village\":" << r.village
+        << ",\"resident_target\":" << r.residentTarget << ",\"resident_total\":" << r.residentTotal
+        << ",\"resident_alive\":" << r.residentAlive << ",\"mood\":";
+    if (r.mood)
+    {
+        const auto& mood = *r.mood;
+        out << "{\"label\":" << JsonString{mood.label} << ",\"score_ratio\":" << mood.score
+            << ",\"fear_ratio\":" << mood.fear << ",\"health_ratio\":" << mood.health
+            << ",\"food_ratio\":" << mood.food << ",\"survival_ratio\":" << mood.survival
+            << ",\"wounded_residents\":" << mood.wounded << ",\"hungry_residents\":" << mood.hungry
+            << ",\"nearby_hostiles\":" << mood.threats << '}';
+    }
+    else
+    {
+        out << "null";
+    }
+    out << ",\"owner\":" << JsonNullableId{r.owner} << ",\"npc_alive\":" << r.localNpc
+        << ",\"monster_alive\":" << r.localMonsters << ",\"food_ratio\":"
+        << (r.food ? std::to_string(*r.food) : "null")
+        << ",\"infection_ratio\":" << (r.infection ? std::to_string(*r.infection) : "null")
+        << ",\"security\":" << r.security << ",\"fear\":" << r.fear << ",\"unrest\":" << r.unrest
+        << ",\"blood\":" << r.blood << ",\"hive\":" << r.hive << ",\"hospital\":" << r.hospital
+        << ",\"storehouse\":" << r.storehouse << ",\"wall\":" << r.wall << '}';
+}
+
+void WriteFactions(std::ostream& out, const std::vector<WorldMonitor::Faction>& factions)
+{
+    WriteArray(out, factions,
+               [&](std::ostream& stream, const WorldMonitor::Faction& f)
+               {
+                   stream << "{\"id\":" << JsonString{f.id} << ",\"name\":" << JsonString{f.name}
+                          << ",\"active\":" << f.active << ",\"members_alive\":" << f.members
+                          << ",\"supplies_units\":" << f.supplies << ",\"support\":" << f.support
+                          << ",\"ideology\":" << f.ideology << ",\"relations\":[";
+                   for (std::size_t i = 0; i < f.attitudes.size(); ++i)
+                   {
+                       if (i > 0)
+                       {
+                           stream << ',';
+                       }
+                       stream << "{\"faction\":" << JsonString{factions[i].id}
+                              << ",\"attitude\":" << f.attitudes[i] << '}';
+                   }
+                   stream << "]}";
+               });
+}
+
+void WriteAgreement(std::ostream& out, const WorldMonitor::Agreement& a)
+{
+    out << "{\"id\":" << a.id << ",\"requester\":" << JsonString{a.requester} << ",\"supplier\":"
+        << JsonString{a.supplier} << ",\"kind\":" << a.kind << ",\"stage\":" << a.stage
+        << ",\"cargo_units\":" << a.cargo << ",\"payment_units\":" << a.payment
+        << ",\"deadline_minute\":" << a.deadline << '}';
+}
+
+void WriteMonsters(std::ostream& out, const std::vector<WorldMonitor::Monster>& monsters)
+{
+    std::size_t index = 0;
+    WriteArray(out, monsters,
+               [&index](std::ostream& stream, const WorldMonitor::Monster& m)
+               {
+                   stream << "{\"id\":\"monster_" << index++ << "\",\"species\":"
+                          << JsonString{m.species} << ",\"x\":" << m.x << ",\"y\":" << m.y
+                          << ",\"health\":" << m.health << ",\"max_health\":" << m.maximumHealth
+                          << ",\"alive\":" << m.alive << ",\"target_kind\":" << m.targetKind
+                          << ",\"target_index\":" << m.targetIndex << ",\"wilderness\":"
+                          << m.wilderness << ",\"respawn_remaining_seconds\":" << m.respawnRemaining
+                          << '}';
+               });
+}
+
+void WriteCampaign(std::ostream& out, const WorldMonitor::Campaign& c)
+{
+    out << "{\"attacker\":" << JsonString{c.attacker} << ",\"defender\":" << JsonString{c.defender}
+        << ",\"region\":" << JsonString{c.region} << ",\"stage\":" << c.stage << '}';
+}
+
+void WriteMarket(std::ostream& out, const WorldMonitor::Market& m)
+{
+    out << "{\"id\":" << JsonString{m.id} << ",\"coins\":" << m.coins << ",\"goods\":";
+    WriteArray(out, m.goods,
+               [](std::ostream& stream, const WorldMonitor::Good& g)
+               {
+                   stream << "{\"name\":" << JsonString{g.name} << ",\"stock\":" << g.stock
+                          << ",\"target\":" << g.target << ",\"price\":" << g.price
+                          << ",\"produced\":" << g.produced << ",\"imported\":" << g.imported
+                          << ",\"exported\":" << g.exported << '}';
+               });
+    out << '}';
+}
+
+void WriteOrder(std::ostream& out, const WorldMonitor::Order& o)
+{
+    out << "{\"id\":" << o.id << ",\"source\":" << JsonString{o.source} << ",\"destination\":"
+        << JsonString{o.destination} << ",\"good\":" << JsonString{o.good}
+        << ",\"units\":" << o.units << ",\"stage\":" << o.stage << ",\"escrow\":" << o.escrow
+        << ",\"freight\":" << o.freight << ",\"relation_event_id\":" << o.relationEvent
+        << ",\"replaces_order_id\":" << o.replacesOrder << ",\"in_transit_units\":" << o.inTransit
+        << ",\"waiting_seconds\":" << o.waitingSeconds << ",\"handoff_progress_seconds\":"
+        << o.handoffProgress << ",\"handoff_site\":" << JsonNullableId{o.handoffSite}
+        << ",\"carrier\":" << JsonNullableId{o.carrier}
+        << ",\"supplier\":" << JsonNullableId{o.supplier}
+        << ",\"receiver\":" << JsonNullableId{o.receiver}
+        << ",\"outcome\":" << JsonString{o.outcome} << '}';
+}
+
+void WriteRelation(std::ostream& out, const WorldMonitor::TradeRelation& r)
+{
+    out << "{\"source\":" << JsonString{r.source}
+        << ",\"destination\":" << JsonString{r.destination}
+        << ",\"trust\":" << r.trust << ",\"restricted\":" << r.restricted
+        << ",\"trade_allowed\":" << r.tradeAllowed << ",\"changed_at\":" << r.changedAt
+        << ",\"change_id\":" << r.changeId << ",\"reason\":" << JsonString{r.reason}
+        << ",\"review_stage\":" << JsonString{r.reviewStage}
+        << ",\"envoy\":" << JsonNullableId{r.envoy}
+        << ",\"review_event_id\":" << r.reviewEventId << '}';
+}
+
+void WriteEvent(std::ostream& out, const WorldMonitor::Event& e)
+{
+    out << "{\"id\":" << e.id << ",\"cause\":" << e.cause << ",\"minute\":" << e.minute
+        << ",\"text\":" << JsonString{e.text} << '}';
+}
+
+std::string SerializeSnapshot(const WorldMonitor::Snapshot& s)
+{
+    std::ostringstream out;
+    out.imbue(std::locale::classic());
+    out << std::fixed << std::setprecision(3) << std::boolalpha;
+    out << "{\"schema_version\":1,\"session_id\":" << s.sessionId
+        << ",\"behavior_model\":\"persistent_goals_v1\",\"content_signature\":"
+        << s.contentSignature
+        << ",\"sequence\":" << s.sequence << ",\"sampled_at_unix_ms\":" << s.timestamp
+        << ",\"generation\":" << s.generation << ",\"world_minute\":" << s.worldMinute
+        << ",\"world\":" << JsonString{s.world} << ",\"paused\":" << s.paused
+        << ",\"news_transport\":\"physical_npc_contact\""
+        << ",\"map\":{\"width\":" << s.width << ",\"height\":" << s.height << '}'
+        << ",\"counts\":{\"village_total\":" << s.villageTotal
+        << ",\"npc_total\":" << s.npcs.size() << ",\"npc_alive\":" << s.npcAlive
+        << ",\"npc_dead\":" << s.npcs.size() - s.npcAlive
+        << ",\"monster_total\":" << s.monsters.size()
+        << ",\"monster_alive\":" << s.monsterAlive
+        << ",\"monster_dead\":" << s.monsters.size() - s.monsterAlive
+        << ",\"monster_active\":" << s.monsterActive << '}'
+        << ",\"player\":{\"x\":" << s.playerX << ",\"y\":" << s.playerY
+        << ",\"health\":" << s.playerHealth << ",\"level\":" << s.playerLevel << "},\"npcs\":";
+    WriteArray(out, s.npcs, WriteNpc);
+    out << ",\"regions\":";
+    WriteArray(out, s.regions, WriteRegion);
+    out << ",\"factions\":";
+    WriteFactions(out, s.factions);
+    out << ",\"agreements\":";
+    WriteArray(out, s.agreements, WriteAgreement);
+    out << ",\"monsters\":";
+    WriteMonsters(out, s.monsters);
+    out << ",\"campaigns\":";
+    WriteArray(out, s.campaigns, WriteCampaign);
+    out << ",\"economy\":{\"regions\":";
+    WriteArray(out, s.markets, WriteMarket);
+    out << ",\"orders\":";
+    WriteArray(out, s.orders, WriteOrder);
+    out << ",\"trade_relations\":";
+    WriteArray(out, s.relations, WriteRelation);
+    out << "},\"events\":";
+    WriteArray(out, s.events, WriteEvent);
+    out << '}';
+    return out.str();
+}
 
 #if defined(_WIN32)
 using SocketHandle = SOCKET;
@@ -403,12 +705,12 @@ class Writer
         worker.join();
     }
 
-    void Submit(std::filesystem::path path, Snapshot snapshot)
+    void Submit(WorldMonitor::Snapshot&& snapshot)
     {
+        auto next = std::make_unique<const WorldMonitor::Snapshot>(std::move(snapshot));
         {
             std::lock_guard<std::mutex> lock(mutex);
-            directory = std::move(path);
-            pending = std::move(snapshot);
+            pending.swap(next);
         }
         ready.notify_one();
     }
@@ -416,8 +718,7 @@ class Writer
   private:
     std::mutex mutex;
     std::condition_variable ready;
-    std::filesystem::path directory;
-    Snapshot pending;
+    std::unique_ptr<const WorldMonitor::Snapshot> pending;
     bool stopping = false;
     std::thread worker;
 
@@ -426,8 +727,7 @@ class Writer
         bool reported = false;
         for (;;)
         {
-            std::filesystem::path destination;
-            Snapshot snapshot;
+            std::unique_ptr<const WorldMonitor::Snapshot> snapshot;
             {
                 std::unique_lock<std::mutex> lock(mutex);
                 ready.wait(lock,
@@ -439,17 +739,20 @@ class Writer
                 {
                     return;
                 }
-                destination = directory;
                 snapshot.swap(pending);
             }
             try
             {
+                auto json = std::make_shared<const std::string>(SerializeSnapshot(*snapshot));
+                std::atomic_store(&latestSnapshot, json);
+
+                const auto destination = Platform::ExecutableDirectory() / "Logs" / "WorldMonitor";
                 std::filesystem::create_directories(destination);
                 const auto temporary = destination / "snapshot.pending";
                 const auto final = destination / "snapshot.json";
                 {
                     std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
-                    out.write(snapshot->data(), static_cast<std::streamsize>(snapshot->size()));
+                    out.write(json->data(), static_cast<std::streamsize>(json->size()));
                     out.close();
                     if (!out)
                     {
@@ -500,10 +803,8 @@ void WorldMonitor::StopBrowser()
     browserServer.reset();
 }
 
-void WorldMonitor::Publish(std::filesystem::path directory, std::string json)
+void WorldMonitor::Publish(Snapshot snapshot)
 {
     static Writer writer;
-    auto snapshot = std::make_shared<const std::string>(std::move(json));
-    std::atomic_store(&latestSnapshot, snapshot);
-    writer.Submit(std::move(directory), std::move(snapshot));
+    writer.Submit(std::move(snapshot));
 }

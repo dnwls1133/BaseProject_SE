@@ -79,51 +79,32 @@ bool WorldSociety::CanBeginConflictAttack(const Npc& npc, int pattern, Point goa
                                          const RandomLevelMap& map) const
 {
     const auto* attack = FindConflictAttack(pattern);
-    return attack && std::hypot(goal.x - npc.x, goal.y - npc.y) <= attack->CastRange() &&
+    return attack && HasLearnedAttack(npc, pattern) &&
+           std::hypot(goal.x - npc.x, goal.y - npc.y) <= attack->CastRange() &&
            map.Visible(npc.x, npc.y, goal.x, goal.y) &&
            (pattern != 4 || map.CanTravel(npc.x, npc.y, goal.x, goal.y));
 }
 
 int WorldSociety::ChooseConflictAttack(const Npc& npc, Point goal, const RandomLevelMap& map) const
 {
-    const int signature = npc.signatureAttack;
-    const int cadence = npc.signatureStyle < .5f ? 3 : 4;
-    const bool switchTechnique = npc.attackSequence % cadence == cadence - 1;
-    if (npc.spellCount > 0)
+    if (npc.attackSequence % 3 != 2)
     {
-        if (switchTechnique && CanBeginConflictAttack(npc, npc.weaponAttack, goal, map))
+        for (int offset = 0; offset < LastMagicPattern; ++offset)
         {
-            return npc.weaponAttack;
-        }
-        // Rotate the spell slots independently of the scheduled weapon turns.
-        const int spellTurn = npc.attackSequence - npc.attackSequence / cadence;
-        for (int offset = 0; offset < npc.spellCount; ++offset)
-        {
-            const int pattern = npc.spellRoster[(spellTurn + offset) % npc.spellCount];
-            if (CanBeginConflictAttack(npc, pattern, goal, map))
+            const int pattern = 1 + (npc.attackSequence + offset) % LastMagicPattern;
+            if (pattern != BasicAttack(npc) && CanBeginConflictAttack(npc, pattern, goal, map))
             {
                 return pattern;
             }
         }
-        return CanBeginConflictAttack(npc, npc.weaponAttack, goal, map) ? npc.weaponAttack
-                                                                       : signature;
     }
-
-    constexpr int alternatives[] = {1, 2, 1, 2, 1, 7, 1, 5};
-    const int alternative =
-        signature >= 0 && signature < FirstMagicPattern ? alternatives[signature] : 0;
-    if ((switchTechnique || !CanBeginConflictAttack(npc, signature, goal, map)) &&
-        CanBeginConflictAttack(npc, alternative, goal, map))
-    {
-        return alternative;
-    }
-    return signature;
+    return BasicAttack(npc);
 }
 
 void WorldSociety::BeginConflictAttack(Npc& npc, int pattern, Point goal)
 {
     const auto* attack = FindConflictAttack(pattern);
-    if (!attack)
+    if (!attack || !HasLearnedAttack(npc, pattern))
     {
         return;
     }
@@ -144,7 +125,7 @@ void WorldSociety::BeginConflictAttack(Npc& npc, int pattern, Point goal)
 bool WorldSociety::AdvanceConflictAttack(Npc& npc, float dt, const RandomLevelMap& map) const
 {
     const auto* attack = FindConflictAttack(npc.attackPattern);
-    if (!attack)
+    if (!attack || !HasLearnedAttack(npc, npc.attackPattern))
     {
         npc.windup = 0;
         return false;
@@ -260,8 +241,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
     const bool engagement = target >= 0 || againstPlayer;
     const bool frontline = hive || n.faction == knightFaction;
     n.target = againstPlayer ? -1 : target;
-    const bool civilian = !frontline && n.combatClass == 0 &&
-                          n.signatureAttack < FirstMagicPattern;
+    const bool civilian = !frontline && n.combatClass == 0 && n.traits[0] < .45f;
     if (engagement && (n.health < 25 || civilian))
     {
         const float dx = n.x - goal.x, dy = n.y - goal.y;
@@ -271,7 +251,9 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         MoveTo(n, {n.x + dx / length * 8, n.y + dy / length * 8}, dt, map);
         return true;
     }
-    if (!engagement && (!frontline || n.combatClass == 0 || IsCourier(index)))
+    Point campaignGoal;
+    const bool underOrders = CampaignGoal(index, campaignGoal);
+    if (!engagement && ((!frontline && !underOrders) || n.combatClass == 0 || IsCourier(index)))
     {
         n.action = Action::Rest;
         return false;
@@ -296,6 +278,10 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
                 goal = {region.x, region.y};
                 n.destination = objective;
             }
+        }
+        if (underOrders)
+        {
+            goal = campaignGoal;
         }
         // Soldiers return to ordinary needs when they are not under immediate threat.
         if (!hive && HasLife() &&

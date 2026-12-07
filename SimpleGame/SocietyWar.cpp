@@ -80,11 +80,6 @@ bool WorldSociety::CampaignOrder(int index)
 
 void WorldSociety::CampaignTick(WorldSimulation& world)
 {
-    if (conflictEnabled)
-    {
-        return;
-    }
-
     PROFILE_SCOPE(WarDecision);
     auto strength = [&](int faction)
     {
@@ -156,7 +151,7 @@ void WorldSociety::CampaignTick(WorldSimulation& world)
             }
         }
         const int previousStage = c.stage;
-        if (c.stage == 0 && ((readyA >= 2 && readyB >= 1) || minute >= c.stageSince + 120))
+        if (c.stage == 0 && ((readyA >= 2 && readyB >= 1) || minute >= c.stageSince + 24))
         {
             c.stage = 1;
         }
@@ -192,8 +187,16 @@ void WorldSociety::CampaignTick(WorldSimulation& world)
         world.ChangeRegion(regions[c.region].id, -.003, 0, a.id, "분쟁으로 지역 식량 소비", cause);
     }
 
-    // A declaration requires local contact, not knowledge of distant live positions.
+    // Frontier ownership is authored knowledge. Encounter reports add further contacts.
     std::set<std::pair<int, int>> contact;
+    for (const auto& frontier : frontiers)
+    {
+        const int a = frontier.first, b = frontier.second;
+        if (FactionsHostile(a, b))
+        {
+            contact.emplace(std::min(a, b), std::max(a, b));
+        }
+    }
     for (const auto& n : npcs)
     {
         if (!n.Alive())

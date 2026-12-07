@@ -167,38 +167,6 @@ bool WorldSociety::ChooseGoalPlan(int index, WorldSimulation& world, const Rando
         return std::hypot(npc.x - places[place].position.x, npc.y - places[place].position.y) *
                .025f;
     };
-    int workplace = -1;
-    float workValue = -1e9f;
-    // Evaluate all known workplaces; the nearest unusable one must not hide viable work.
-    for (std::size_t p = 0; p < places.size(); ++p)
-    {
-        if (!KnownWorkplace(index, int(p)) || LifeSlot(index, int(p)) < 0)
-        {
-            continue;
-        }
-        const float score = EconomyWorkScore(index, int(p), world) - distanceCost(int(p));
-        if (score > workValue)
-        {
-            workplace = int(p);
-            workValue = score;
-        }
-    }
-    if (workValue < 0)
-    {
-        workplace = -1;
-    }
-    bool trade = false;
-    for (const auto& order : economyOrders)
-    {
-        trade =
-            trade || (order.stage == 0 && minute >= order.available && minute < order.deadline &&
-                      order.destination == npc.region && order.receiver >= 0 &&
-                      order.receiver != index && npcs[order.receiver].Alive() &&
-                      !EconomyParticipantBusy(order.receiver, order.id) &&
-                      std::hypot(npc.x - npcs[order.receiver].x,
-                                 npc.y - npcs[order.receiver].y) <= rules.talkRange &&
-                      map.Visible(npc.x, npc.y, npcs[order.receiver].x, npcs[order.receiver].y));
-    }
     const LifeGoal urgentGoal = (life.fatigue > 85 || npc.health < 40) && life.satiation >= 20
                                     ? LifeGoal::Recover
                                     : LifeGoal::Survive;
@@ -206,8 +174,34 @@ bool WorldSociety::ChooseGoalPlan(int index, WorldSimulation& world, const Rando
     {
         plan.goal = LifeGoal::None;
     }
-    if (plan.goal == LifeGoal::None || plan.stage == PlanStage::Complete ||
-        plan.stage == PlanStage::Failed)
+    const bool needsGoal = plan.goal == LifeGoal::None || plan.stage == PlanStage::Complete ||
+                           plan.stage == PlanStage::Failed;
+    int workplace = -1;
+    float workValue = 0.f;
+    if (needsGoal || plan.goal == LifeGoal::Earn || plan.goal == LifeGoal::Survive)
+    {
+        for (std::size_t p = 0; p < places.size(); ++p)
+        {
+            const int place = int(p);
+            if (!KnownWorkplace(index, place))
+            {
+                continue;
+            }
+            const float production = EconomyWorkScore(index, place, world);
+            if (production < 0)
+            {
+                continue;
+            }
+            const float score = production - distanceCost(place);
+            // Checking a slot can scan all residents. Only a better candidate needs it.
+            if (score >= 0 && (workplace < 0 || score > workValue) && LifeSlot(index, place) >= 0)
+            {
+                workplace = place;
+                workValue = score;
+            }
+        }
+    }
+    if (needsGoal)
     {
         std::array<float, 8> values{{0, -100, -100, -100, -100, -100, -100, -100}};
         if (npc.food < planningRules.stock || life.satiation < planningRules.hunger)
@@ -227,10 +221,30 @@ bool WorldSociety::ChooseGoalPlan(int index, WorldSimulation& world, const Rando
         {
             values[3] = workValue + (wallet.coins < 3 ? 4 : 1);
         }
-        if (trade && npc.role != "guard" && npc.role != "healer" && npc.role != "leader" &&
+        if (npc.role != "guard" && npc.role != "healer" && npc.role != "leader" &&
             npc.food >= 2 && life.fatigue < 65 && minute >= wallet.nextJob)
         {
-            values[4] = 4 + npc.traits[1] * 3 + (npc.role == "merchant" ? 4 : 0);
+            const bool trade =
+                std::any_of(economyOrders.begin(), economyOrders.end(),
+                            [&](const EconomyOrder& order)
+                            {
+                                if (order.stage != 0 || minute < order.available ||
+                                    minute >= order.deadline || order.destination != npc.region ||
+                                    order.receiver < 0 || order.receiver == index)
+                                {
+                                    return false;
+                                }
+                                const auto& receiver = npcs[order.receiver];
+                                return receiver.Alive() &&
+                                       std::hypot(npc.x - receiver.x, npc.y - receiver.y) <=
+                                           rules.talkRange &&
+                                       !EconomyParticipantBusy(order.receiver, order.id) &&
+                                       map.Visible(npc.x, npc.y, receiver.x, receiver.y);
+                            });
+            if (trade)
+            {
+                values[4] = 4 + npc.traits[1] * 3 + (npc.role == "merchant" ? 4 : 0);
+            }
         }
         if (npc.role == "healer" && life.medicine >= 1)
         {
@@ -261,8 +275,10 @@ bool WorldSociety::ChooseGoalPlan(int index, WorldSimulation& world, const Rando
         life.choices.clear();
         for (int g = 0; g < int(values.size()); ++g)
         {
-            life.decisionTrace +=
-                std::string(GoalName(LifeGoal(g))) + "=" + std::to_string(values[g]) + "; ";
+            life.decisionTrace += GoalName(LifeGoal(g));
+            life.decisionTrace += '=';
+            life.decisionTrace += std::to_string(values[g]);
+            life.decisionTrace += "; ";
         }
         plan.goal = LifeGoal(chosen);
         plan.started = minute;
@@ -284,8 +300,12 @@ bool WorldSociety::ChooseGoalPlan(int index, WorldSimulation& world, const Rando
         float cost = 1e9f;
         for (std::size_t p = 0; p < places.size(); ++p)
         {
-            if (places[p].kind != kind || !KnownWorkplace(index, int(p)) ||
-                LifeSlot(index, int(p)) < 0)
+            if (places[p].kind != kind || !KnownWorkplace(index, int(p)))
+            {
+                continue;
+            }
+            const float value = distanceCost(int(p));
+            if (!(value < cost))
             {
                 continue;
             }
@@ -295,8 +315,7 @@ bool WorldSociety::ChooseGoalPlan(int index, WorldSimulation& world, const Rando
             {
                 continue;
             }
-            const float value = distanceCost(int(p));
-            if (value < cost)
+            if (LifeSlot(index, int(p)) >= 0)
             {
                 best = int(p);
                 cost = value;

@@ -2,6 +2,7 @@
 #include "WorldSociety.h"
 #include "LevelData.h"
 #include "ContentData.h"
+#include "Profiler.h"
 #include <algorithm>
 #include <cmath>
 
@@ -182,6 +183,36 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
             n.signatureAttack = n.spellRoster.front();
         }
     }
+    const auto progressPath = ContentData::Path(root, "npc_progression.rules");
+    ContentData::Load(progressPath,
+                      [&](const std::string& command, ContentData::Row& row)
+                      {
+                          Require(command == "lesson", "unknown NPC progression record");
+                          const std::string faction = row.Word();
+                          CombatLesson lesson;
+                          lesson.faction = FactionIndex(faction);
+                          lesson.pattern = row.Integer(1, LastMagicPattern);
+                          lesson.level = row.Integer(2, 20);
+                          lesson.mastery = row.Integer(0, 1000000);
+                          lesson.prerequisite = row.Integer(0, LastMagicPattern);
+                          Require(FindConflictAttack(lesson.pattern), "unknown NPC lesson pattern");
+                          if (lesson.faction >= 0)
+                          {
+                              Require(std::none_of(combatLessons.begin(), combatLessons.end(),
+                                                   [&](const CombatLesson& prior)
+                                                   {
+                                                       return prior.faction == lesson.faction &&
+                                                              prior.pattern == lesson.pattern;
+                                                   }), "duplicate NPC faction lesson");
+                              combatLessons.push_back(lesson);
+                          }
+                      });
+    for (auto& npc : npcs)
+    {
+        npc.learnedAttacks = std::uint32_t(1) << BasicAttack(npc);
+        npc.signatureAttack = BasicAttack(npc);
+        npc.weaponAttack = BasicAttack(npc);
+    }
     diplomacy[knightFaction][hiveFaction] = diplomacy[hiveFaction][knightFaction] = -100;
     conflictObjectives.clear();
     for (const auto& region : level.regions)
@@ -201,4 +232,80 @@ void WorldSociety::LoadConflict(const std::string& root, const std::string& file
         }
     }
     conflictEnabled = true;
+}
+
+int WorldSociety::BasicAttack(const Npc& npc) const
+{
+    return npc.faction == hiveFaction ? 5 : 1;
+}
+
+bool WorldSociety::HasLearnedAttack(const Npc& npc, int pattern) const
+{
+    if (pattern == BasicAttack(npc))
+    {
+        return true;
+    }
+    if (pattern <= 0 || pattern > LastMagicPattern ||
+        (npc.learnedAttacks & (std::uint32_t(1) << pattern)) == 0)
+    {
+        return false;
+    }
+    return std::any_of(combatLessons.begin(), combatLessons.end(),
+                       [&](const CombatLesson& lesson)
+                       {
+                           return lesson.faction == npc.faction && lesson.pattern == pattern;
+                       });
+}
+
+void WorldSociety::LearnCombatTechniques(Npc& npc)
+{
+    // Stable identity orders eligible branches without a global random reroll.
+    const std::size_t start = combatLessons.empty() ? 0 :
+        static_cast<std::size_t>(npc.signatureStyle * 65535) % combatLessons.size();
+    for (std::size_t offset = 0; offset < combatLessons.size() && npc.combatPoints > 0; ++offset)
+    {
+        const auto& lesson = combatLessons[(start + offset) % combatLessons.size()];
+        if (lesson.faction != npc.faction || lesson.level > npc.combatLevel ||
+            lesson.mastery > npc.combatMastery || HasLearnedAttack(npc, lesson.pattern) ||
+            (lesson.prerequisite > 0 && !HasLearnedAttack(npc, lesson.prerequisite)))
+        {
+            continue;
+        }
+        npc.learnedAttacks |= std::uint32_t(1) << lesson.pattern;
+        --npc.combatPoints;
+        npc.signatureAttack = lesson.pattern;
+        Record("npc_skill_learned", npc.id, factions[npc.faction].id, "locked",
+               AttackPatternName(lesson.pattern), "전투 레벨·명중 숙련·선행 기술로 자동 배분");
+    }
+}
+
+void WorldSociety::AwardCombatExperience(int index, int amount, bool victory)
+{
+    if (!conflictEnabled || index < 0 || index >= static_cast<int>(npcs.size()) || amount <= 0)
+    {
+        return;
+    }
+    auto& npc = npcs[index];
+    if (!npc.Alive())
+    {
+        return;
+    }
+    npc.combatMastery = std::min(1000000, npc.combatMastery + 1);
+    npc.combatExperience = std::min(1000000, npc.combatExperience + amount + (victory ? 24 : 0));
+    const int previous = npc.combatLevel;
+    while (npc.combatLevel < 20 &&
+           npc.combatExperience >= 18 * npc.combatLevel * (npc.combatLevel + 1))
+    {
+        ++npc.combatLevel;
+        ++npc.combatPoints;
+    }
+    if (npc.combatLevel != previous)
+    {
+        Record("npc_combat_level", npc.id, npc.id, std::to_string(previous),
+               std::to_string(npc.combatLevel), "실제 타격·처치 경험으로 전투 성장");
+    }
+    LearnCombatTechniques(npc);
+    Profile::Event("npc_combat_experience",
+                   "npc=" + npc.id + " xp=" + std::to_string(npc.combatExperience) +
+                   " mastery_hits=" + std::to_string(npc.combatMastery));
 }

@@ -1,0 +1,110 @@
+<section id="git-final-ox" aria-label="Git 기말고사 O/X">
+  <h1>Git 기말고사 O/X</h1>
+  <div class="viz-row">
+    <span data-progress class="tabular-nums" aria-live="polite"></span>
+    <span data-score role="status"></span>
+  </div>
+  <p data-context class="text-small text-muted">1~6번 공통 상황 · 같은 저장소의 세 Worktree에 각각 Game.sln이 있습니다. GameProject는 main, Game-Player는 player, Game-Enemy는 enemy입니다. 세 브랜치는 같은 커밋에서 시작합니다.</p>
+  <p data-question aria-live="polite"></p>
+  <div class="viz-row" role="group" aria-label="답 선택">
+    <button type="button" class="btn" data-choice="O" aria-label="O, 맞다">O</button>
+    <button type="button" class="btn" data-choice="X" aria-label="X, 틀리다">X</button>
+  </div>
+  <p data-feedback aria-live="polite" hidden></p>
+  <div class="viz-row">
+    <button type="button" class="btn" data-prev>이전</button>
+    <button type="button" class="btn" data-next>다음</button>
+    <button type="button" class="btn btn-primary" data-submit disabled>채점하기</button>
+  </div>
+</section>
+<style>
+  #git-final-ox > * + * { margin-top: calc(var(--font-size-base, 14px) * .8); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('git-final-ox');
+  const questions = [
+    ['Game-Player에서 player.cpp를 저장하면, GameProject에서 열어 둔 player.cpp에도 같은 수정 내용이 즉시 나타난다.', 'X', '서로 다른 경로의 파일입니다. 저장한 내용은 Game-Player의 작업 파일에 기록됩니다.'],
+    ['AI A가 Game-Player에서 player.cpp를 스테이징해도 GameProject의 Staging Area에는 그 변경이 자동으로 올라가지 않는다.', 'O', '각 Worktree는 자체 Staging Area를 사용합니다.'],
+    ['AI A가 player에 커밋하면, 병합 전에도 GameProject에서 git log player로 그 커밋을 확인할 수 있다.', 'O', '연결된 Worktree는 커밋 기록과 브랜치 정보를 공유합니다.'],
+    ['AI B가 Game-Enemy에서 enemy.cpp를 저장만 한 상태라면, GameProject에서 git merge enemy를 실행해도 그 수정은 main에 들어가지 않는다.', 'O', '병합은 enemy의 커밋을 대상으로 합니다. 저장만 한 변경은 Game-Enemy의 WD에 있습니다.'],
+    ['main을 체크아웃한 GameProject에서 git merge player를 성공시키면, 그 병합으로 player 브랜치 포인터도 자동으로 이동한다.', 'X', '병합 결과는 현재 브랜치인 main에 반영됩니다. player는 기존 커밋을 가리킵니다.'],
+    ['player와 enemy가 서로 다른 파일을 수정했고 main에서 병합과 빌드가 모두 성공했다면, 실행 중 두 기능이 사용하는 값의 단위가 서로 달라 논리 오류가 날 수 있다.', 'O', '초와 밀리초가 뒤섞이는 오류처럼 컴파일이 통과해도 실행 결과가 달라질 수 있습니다.'],
+    ['WD와 SA에서 같은 파일의 내용이 다르면, 이동 대상 브랜치에서 그 파일의 내용이 현재 HEAD와 같더라도 git checkout <branch>는 항상 실패한다.', 'X', '전환 과정에서 변경을 덮어쓸 필요가 없고 다른 방해 요소가 없다면 미커밋 변경을 유지한 채 전환할 수 있습니다.'],
+    ['git stash push -u로 저장한 항목을 git stash apply로 충돌 없이 적용하면, 그 항목은 Stash 목록에서 자동으로 제거된다.', 'X', 'apply는 항목을 목록에 남깁니다. pop은 적용에 성공하면 항목을 제거합니다.'],
+    ['팀원이 원격 master에 Push한 뒤 내가 git fetch origin만 하면, 원격 추적 브랜치인 origin/master는 갱신될 수 있고 현재 로컬 master는 그대로일 수 있다.', 'O', 'Fetch는 원격 커밋을 가져오고 원격 추적 브랜치를 갱신합니다. 이때 로컬 master에는 병합이 일어나지 않습니다.'],
+    ['현재 브랜치가 병합 대상 브랜치의 조상이고 기본 설정에서 Fast-forward가 이루어지면, 병합 결과를 기록하는 새 Merge 커밋이 생성된다.', 'X', '현재 브랜치 포인터가 병합 대상 커밋으로 이동합니다. 별도의 병합 커밋은 생기지 않습니다.'],
+    ['git rebase -i <기준 커밋>으로 표시되는 작업 목록에서 특정 커밋을 drop하도록 지정할 수 있다.', 'O', '작업 목록에서 drop으로 지정한 커밋은 재적용 과정에서 건너뜁니다.'],
+    ['다른 브랜치의 최신 커밋 하나를 Cherry-pick하면, 그 커밋의 부모 커밋들이 현재 브랜치에 없어도 부모 커밋까지 모두 자동으로 재적용된다.', 'X', '선택한 커밋이 부모에 비해 바꾼 내용을 적용합니다. 예제의 R2를 선택하면 R2에서 추가한 f.txt가 적용됩니다.']
+  ];
+  const find = (name) => root.querySelector('[data-' + name + ']');
+  const buttons = [...root.querySelectorAll('[data-choice]')];
+  let index = 0;
+  let answers = questions.map(() => null);
+  let submitted = false;
+  const count = () => answers.filter(Boolean).length;
+
+  function render() {
+    const [question, correct, explanation] = questions[index];
+    find('question').textContent = (index + 1) + '. ' + question;
+    find('context').hidden = index >= 6;
+    find('progress').textContent = (index + 1) + ' / 12번 · ' + count() + '문항 답변';
+    find('score').textContent = submitted ? '점수 ' + answers.filter((answer, i) => answer === questions[i][1]).length + ' / 12' : '';
+    find('feedback').hidden = !submitted;
+    find('feedback').textContent = submitted
+      ? (answers[index] === correct ? '맞았습니다.' : '틀렸습니다.') + ' 내 답 ' + answers[index] + ' · 정답 ' + correct + ' — ' + explanation
+      : '';
+    buttons.forEach((button) => {
+      button.disabled = submitted;
+      button.setAttribute('aria-pressed', String(answers[index] === button.dataset.choice));
+    });
+    find('prev').disabled = index === 0;
+    find('next').disabled = index === questions.length - 1;
+    find('submit').hidden = submitted;
+    find('submit').disabled = count() < questions.length;
+  }
+
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent;
+    if (!Array.isArray(saved?.answers) || saved.answers.length !== questions.length) return;
+    answers = saved.answers.map((answer) => answer === 'O' || answer === 'X' ? answer : null);
+    index = Number.isInteger(saved.index) && questions[saved.index] ? saved.index : 0;
+    submitted = Boolean(saved.submitted) && count() === questions.length;
+  }
+
+  function update() {
+    render();
+    window.openai?.setWidgetState?.({
+      modelContent: { answers, submitted },
+      privateContent: { answers, index, submitted }
+    })?.catch(() => {});
+  }
+
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    if (submitted) return;
+    answers[index] = button.dataset.choice;
+    update();
+  }));
+  find('prev').addEventListener('click', () => {
+    index -= 1;
+    update();
+  });
+  find('next').addEventListener('click', () => {
+    index += 1;
+    update();
+  });
+  find('submit').addEventListener('click', () => {
+    if (count() !== questions.length) return;
+    submitted = true;
+    index = 0;
+    update();
+    find('next').focus();
+  });
+  window.addEventListener('openai:set_globals', (event) => {
+    restore(event.detail?.globals?.widgetState);
+    render();
+  });
+  restore(window.openai?.widgetState);
+  render();
+})();
+</script>

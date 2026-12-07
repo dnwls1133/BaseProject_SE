@@ -1,0 +1,130 @@
+<section id="git-final-ox-practice" aria-label="Git 기말고사 O/X · 새 문제">
+  <h1>Git 기말고사 O/X · 새 문제</h1>
+  <div class="viz-row">
+    <span data-progress class="tabular-nums" aria-live="polite"></span>
+    <span data-score role="status"></span>
+  </div>
+  <p data-question aria-live="polite"></p>
+  <div class="viz-row" role="group" aria-label="답 선택">
+    <button type="button" class="btn" data-choice="O" aria-label="O, 맞다">O</button>
+    <button type="button" class="btn" data-choice="X" aria-label="X, 틀리다">X</button>
+  </div>
+  <p data-feedback aria-live="polite" hidden></p>
+  <div class="viz-row">
+    <button type="button" class="btn" data-prev>이전</button>
+    <button type="button" class="btn" data-next>다음</button>
+    <button type="button" class="btn btn-primary" data-submit disabled>채점하기</button>
+    <button type="button" class="btn" data-refresh>새로고침</button>
+  </div>
+</section>
+<style>
+  #git-final-ox-practice > * + * { margin-top: calc(var(--font-size-base, 14px) * .8); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('git-final-ox-practice');
+  const rounds = [
+    [
+      ['git diff --cached는 기본적으로 SA와 HEAD의 차이를 보여준다.', 'O', '현재 커밋을 기준으로 다음 커밋에 들어갈 변경을 확인합니다.'],
+      ['git reset HEAD -- a.txt를 실행하면 a.txt의 WD 내용도 HEAD 버전으로 되돌아간다.', 'X', '경로를 지정한 reset은 해당 경로의 SA만 바꾸며 WD는 유지합니다.'],
+      ['git stash push --keep-index는 이미 스테이징한 변경을 작업 공간과 SA에 남겨 둔다.', 'O', '스테이징한 부분을 남겨 그 상태로 작업하거나 확인할 수 있습니다.'],
+      ['git stash drop stash@{0}을 실행하면 가장 최근 Stash가 WD에 먼저 적용된다.', 'X', 'drop은 항목을 목록에서 삭제합니다. 작업 파일에는 적용하지 않습니다.'],
+      ['git push -u origin topic이 성공하면 로컬 topic 브랜치의 업스트림을 설정할 수 있다.', 'O', '-u는 성공적으로 푸시된 브랜치의 추적 관계를 설정합니다.'],
+      ['git remote rename origin upstream은 서버에 있는 저장소 이름까지 바꾼다.', 'X', '로컬 저장소에서 사용하는 원격 이름을 바꿉니다. 서버 저장소 이름은 그대로입니다.'],
+      ['양쪽 이력이 갈라져 Fast-forward가 불가능하면 git pull --ff-only는 자동으로 Merge 커밋을 만든다.', 'X', '가져오기는 수행할 수 있지만, Fast-forward가 불가능한 통합은 거부합니다.'],
+      ['Interactive Rebase에서 squash를 지정하면 해당 커밋을 작업 목록에서 바로 앞 커밋과 합칠 수 있다.', 'O', '앞 커밋에 변경을 합치고 커밋 메시지를 정리할 수 있습니다.']
+    ],
+    [
+      ['파일을 수정해 git add를 한 뒤 다시 수정했다면, git diff는 기본적으로 두 번째 수정에 해당하는 WD와 SA의 차이를 보여준다.', 'O', '옵션 없는 git diff는 WD를 SA와 비교합니다.'],
+      ['git rm --cached a.txt는 성공하면 WD의 a.txt도 삭제한다.', 'X', 'SA에서 경로를 제거합니다. WD 파일은 디스크에 남습니다.'],
+      ['최신 Stash를 drop하면 이전에 stash@{1}이던 항목이 stash@{0}이 될 수 있다.', 'O', '이 번호는 목록의 상대적인 순서이므로 최신 항목을 빼면 다음 항목이 맨 위로 옵니다.'],
+      ['충돌 때문에 git stash pop의 적용이 실패하면 해당 Stash 항목은 목록에 남는다.', 'O', 'pop은 적용에 성공했을 때 항목을 삭제합니다.'],
+      ['git remote add origin URL만 실행하면 원격의 커밋도 즉시 다운로드된다.', 'X', '원격 이름과 주소를 등록합니다. 이력을 가져오려면 fetch 등을 실행합니다.'],
+      ['main에서 git branch -u origin/main을 실행하면 로컬 main이 즉시 origin/main의 커밋으로 이동한다.', 'X', '업스트림을 지정하는 명령입니다. 브랜치 포인터를 옮기거나 파일을 바꾸지 않습니다.'],
+      ['Rebase가 충돌로 멈춘 뒤 git rebase --abort를 실행하면 Rebase 시작 전 브랜치 상태로 돌아갈 수 있다.', 'O', 'abort는 진행 중인 Rebase를 취소하고 원래 체크아웃 상태를 복원합니다.'],
+      ['player가 한 Worktree에 체크아웃되어 있어도, 기본 옵션으로 같은 player 브랜치를 다른 Worktree에 추가할 수 있다.', 'X', 'Git은 기본적으로 이미 다른 Worktree에서 체크아웃한 브랜치를 중복 체크아웃하지 못하게 합니다.']
+    ]
+  ];
+  let round = 0;
+  let questions = rounds[round];
+  const find = (name) => root.querySelector('[data-' + name + ']');
+  const buttons = [...root.querySelectorAll('[data-choice]')];
+  let index = 0;
+  let answers = questions.map(() => null);
+  let submitted = false;
+  const count = () => answers.filter(Boolean).length;
+
+  function render() {
+    const [question, correct, explanation] = questions[index];
+    find('question').textContent = (index + 1) + '. ' + question;
+    find('progress').textContent = (round + 1) + '회차 · ' + (index + 1) + ' / ' + questions.length + '번 · ' + count() + '문항 답변';
+    find('score').textContent = submitted ? '점수 ' + answers.filter((answer, i) => answer === questions[i][1]).length + ' / ' + questions.length : '';
+    find('feedback').hidden = !submitted;
+    find('feedback').textContent = submitted
+      ? (answers[index] === correct ? '맞았습니다.' : '틀렸습니다.') + ' 내 답 ' + answers[index] + ' · 정답 ' + correct + ' — ' + explanation
+      : '';
+    buttons.forEach((button) => {
+      button.disabled = submitted;
+      button.setAttribute('aria-pressed', String(answers[index] === button.dataset.choice));
+    });
+    find('prev').disabled = index === 0;
+    find('next').disabled = index === questions.length - 1;
+    find('submit').hidden = submitted;
+    find('submit').disabled = count() < questions.length;
+  }
+
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent;
+    if (!Array.isArray(saved?.answers) || saved.answers.length !== questions.length) return;
+    round = Number.isInteger(saved.round) && rounds[saved.round] ? saved.round : 0;
+    questions = rounds[round];
+    answers = saved.answers.map((answer) => answer === 'O' || answer === 'X' ? answer : null);
+    index = Number.isInteger(saved.index) && questions[saved.index] ? saved.index : 0;
+    submitted = Boolean(saved.submitted) && count() === questions.length;
+  }
+
+  function update() {
+    render();
+    window.openai?.setWidgetState?.({
+      modelContent: { answers, submitted },
+      privateContent: { round, answers, index, submitted }
+    })?.catch(() => {});
+  }
+
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    if (submitted) return;
+    answers[index] = button.dataset.choice;
+    update();
+  }));
+  find('refresh').addEventListener('click', () => {
+    round = (round + 1) % rounds.length;
+    questions = rounds[round];
+    index = 0;
+    answers = questions.map(() => null);
+    submitted = false;
+    update();
+  });
+  find('prev').addEventListener('click', () => {
+    index -= 1;
+    update();
+  });
+  find('next').addEventListener('click', () => {
+    index += 1;
+    update();
+  });
+  find('submit').addEventListener('click', () => {
+    if (count() !== questions.length) return;
+    submitted = true;
+    index = 0;
+    update();
+    find('next').focus();
+  });
+  window.addEventListener('openai:set_globals', (event) => {
+    restore(event.detail?.globals?.widgetState);
+    render();
+  });
+  restore(window.openai?.widgetState);
+  render();
+})();
+</script>
+

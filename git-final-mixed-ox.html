@@ -1,0 +1,115 @@
+<section id="git-final-mixed-ox" aria-label="Git 기말고사 O/X · 강의 10~14">
+  <h1>Git 기말고사 O/X · 강의 10~14</h1>
+  <div class="viz-row">
+    <span data-progress class="tabular-nums" aria-live="polite"></span>
+    <span data-score role="status"></span>
+  </div>
+  <p data-context class="text-small"></p>
+  <p data-question aria-live="polite"></p>
+  <div class="viz-row" role="group" aria-label="답 선택">
+    <button type="button" class="btn" data-choice="O" aria-label="O, 맞다">O</button>
+    <button type="button" class="btn" data-choice="X" aria-label="X, 틀리다">X</button>
+  </div>
+  <p data-feedback aria-live="polite" hidden></p>
+  <div class="viz-row">
+    <button type="button" class="btn" data-prev>이전</button>
+    <button type="button" class="btn" data-next>다음</button>
+    <button type="button" class="btn btn-primary" data-submit disabled>채점하기</button>
+    <button type="button" class="btn" data-refresh>새로고침</button>
+  </div>
+</section>
+<style>
+  #git-final-mixed-ox > * + * { margin-top: calc(var(--font-size-base, 14px) * .8); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('git-final-mixed-ox');
+  const rounds = [{"context":"1회차 · GameProject(main), Game-Player(player), Game-Enemy(enemy)는 같은 저장소에 연결된 Worktree입니다. 각 문항은 독립 상황입니다. 별도 설명이 없으면 명령은 성공하고 Git 기본 설정을 사용합니다.","items":[["Game-Player에서 player.cpp를 스테이징한 뒤 한 번 더 수정했다. 이때 Game-Player에서 git reset HEAD -- player.cpp를 실행하면, WD의 마지막 수정도 사라진다.","X","경로를 지정한 reset은 player.cpp의 SA를 HEAD에 맞춥니다. WD 파일은 유지됩니다."],["Game-Enemy에서 enemy.cpp의 1차 수정을 스테이징하고 2차 수정을 저장했다. git stash push --keep-index 후에는 1차 수정이 SA에 남는다.","O","--keep-index는 이미 스테이징한 변경을 SA와 작업 파일에 남깁니다."],["Game-Player에서 추적 중인 player.cpp를 수정하고 Untracked인 notes.txt를 만든 뒤 기본 git stash push를 실행했다. notes.txt는 Game-Player에서 계속 보인다.","O","기본 Stash는 Untracked 파일을 포함하지 않습니다. 포함하려면 -u를 붙입니다."],["동료가 원격 main에 새 커밋을 Push했다. GameProject에서 git fetch origin을 하면 origin/main뿐 아니라 GameProject의 main 작업 파일도 자동으로 바뀐다.","X","Fetch는 원격 추적 브랜치를 갱신합니다. 로컬 main과 그 파일에는 별도 통합이 필요합니다."],["Game-Player의 player와 origin/player가 서로 갈라졌다. Game-Player에서 git pull --ff-only를 하면 로컬 작업을 보존하기 위해 Merge 커밋을 만든다.","X","--ff-only는 Fast-forward가 불가능하면 통합을 거부합니다."],["player가 main과 갈라진 뒤 Game-Player에서 git rebase main이 성공했다. 다시 적용된 player 커밋의 ID는 바뀌지만 main의 포인터는 그대로다.","O","Rebase는 현재 player의 커밋을 main 위에 새로 생성합니다."],["enemy에서 E1은 enemy.cpp를, E2는 loot.cpp를 각각 추가했다. 두 파일이 없는 GameProject에서 git cherry-pick E2가 성공하면 loot.cpp만 추가된다.","O","E2의 변경만 적용하므로 E1의 enemy.cpp는 따라오지 않습니다."],["GameProject에서 player와 enemy를 병합한 뒤 Game-Player에서 빌드에 성공하면, 통합된 main도 빌드에 성공한 것으로 볼 수 있다.","X","Game-Player는 player의 작업 파일을 빌드합니다. 통합된 main은 GameProject에서 확인합니다."]]},{"context":"2회차 · GameProject(main), Game-Player(player), Game-Enemy(enemy)는 같은 저장소에 연결된 Worktree입니다. 각 문항은 독립 상황입니다. 별도 설명이 없으면 명령은 성공하고 Git 기본 설정을 사용합니다.","items":[["Game-Enemy에서 추적 중인 enemy.cpp를 스테이징한 뒤 직전 커밋으로 git reset --soft를 했다. 이때 enemy의 HEAD가 이동하므로 스테이징했던 내용도 대상 커밋의 내용으로 바뀐다.","X","Soft Reset은 HEAD와 현재 브랜치만 이동합니다. SA와 WD는 유지됩니다."],["Game-Player에서 추적 중인 player.cpp를 수정했고 별도 파일 memo.txt는 Untracked다. git stash push -u 후 git stash pop이 성공하면 memo.txt가 돌아오고 해당 Stash 항목이 제거된다.","O","-u로 Untracked 파일도 보관합니다. 성공한 pop은 적용한 항목을 목록에서 제거합니다."],["GameProject에서 git push -u origin main에 성공하면 로컬 main의 업스트림이 설정된다. Game-Player의 player 업스트림까지 같은 대상으로 바뀌지는 않는다.","O","업스트림은 브랜치별 설정입니다. 이 명령은 로컬 main의 추적 관계를 설정합니다."],["GameProject에서 git fetch origin으로 새 원격 커밋을 가져왔다. Game-Player에서도 갱신된 origin/main을 조회할 수 있지만 player.cpp의 WD가 Fetch만으로 바뀌지는 않는다.","O","연결된 Worktree는 원격 추적 브랜치를 공유합니다. 각 WD의 파일은 그대로입니다."],["player가 이미 Game-Player에서 체크아웃된 상태다. GameProject에서 git checkout player를 기본 옵션으로 실행하면 두 폴더 모두 player가 된다.","X","같은 브랜치의 중복 체크아웃은 기본적으로 거부됩니다."],["Game-Player에서 main을 기준으로 Interactive Rebase를 시작했다. player의 두 번째 커밋을 squash로 지정하면 그 변경이 직전 커밋에 합쳐질 수 있다.","O","squash는 해당 커밋의 변경을 작업 목록의 직전 커밋과 합칩니다."],["main은 M을, enemy는 공통 조상에서 갈라져 E1을 가리킨다. player는 E1 뒤에 P1을 추가했다. Game-Player에서 git rebase --onto main enemy player를 실행하면 E1과 P1이 둘 다 M 위에 다시 적용된다.","X","enemy에 이미 포함된 E1은 제외합니다. player 쪽의 P1만 M 위로 옮깁니다."],["GameProject에서 player 커밋 하나를 Cherry-pick하다 충돌이 나서 git cherry-pick --abort를 실행했다. 그러면 Game-Player의 player 브랜치도 해당 커밋 이전으로 이동한다.","X","중단은 명령을 실행한 GameProject의 Cherry-pick을 취소합니다. 원본 player 브랜치는 이동하지 않습니다."]]}];
+  let round = 0;
+  let questions = rounds[round].items;
+  const find = (name) => root.querySelector('[data-' + name + ']');
+  const buttons = [...root.querySelectorAll('[data-choice]')];
+  let index = 0;
+  let answers = questions.map(() => null);
+  let submitted = false;
+  const count = () => answers.filter(Boolean).length;
+
+  function render() {
+    const [question, correct, explanation] = questions[index];
+    find('context').textContent = rounds[round].context;
+    find('question').textContent = (index + 1) + '. ' + question;
+    find('progress').textContent = (round + 1) + '회차 · ' + (index + 1) + ' / ' + questions.length + '번 · ' + count() + '문항 답변';
+    find('score').textContent = submitted ? '점수 ' + answers.filter((answer, i) => answer === questions[i][1]).length + ' / ' + questions.length : '';
+    find('feedback').hidden = !submitted;
+    find('feedback').textContent = submitted
+      ? (answers[index] === correct ? '맞았습니다.' : '틀렸습니다.') + ' 내 답 ' + answers[index] + ' · 정답 ' + correct + ' — ' + explanation
+      : '';
+    buttons.forEach((button) => {
+      button.disabled = submitted;
+      button.setAttribute('aria-pressed', String(answers[index] === button.dataset.choice));
+    });
+    find('prev').disabled = index === 0;
+    find('next').disabled = index === questions.length - 1;
+    find('submit').hidden = submitted;
+    find('submit').disabled = count() < questions.length;
+  }
+
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent;
+    if (!Array.isArray(saved?.answers) || saved.answers.length !== questions.length) return;
+    round = Number.isInteger(saved.round) && rounds[saved.round] ? saved.round : 0;
+    questions = rounds[round].items;
+    answers = saved.answers.map((answer) => answer === 'O' || answer === 'X' ? answer : null);
+    index = Number.isInteger(saved.index) && questions[saved.index] ? saved.index : 0;
+    submitted = Boolean(saved.submitted) && count() === questions.length;
+  }
+
+  function update() {
+    render();
+    window.openai?.setWidgetState?.({
+      modelContent: { answers, submitted },
+      privateContent: { round, answers, index, submitted }
+    })?.catch(() => {});
+  }
+
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    if (submitted) return;
+    answers[index] = button.dataset.choice;
+    update();
+  }));
+  find('refresh').addEventListener('click', () => {
+    round = (round + 1) % rounds.length;
+    questions = rounds[round].items;
+    index = 0;
+    answers = questions.map(() => null);
+    submitted = false;
+    update();
+  });
+  find('prev').addEventListener('click', () => {
+    index -= 1;
+    update();
+  });
+  find('next').addEventListener('click', () => {
+    index += 1;
+    update();
+  });
+  find('submit').addEventListener('click', () => {
+    if (count() !== questions.length) return;
+    submitted = true;
+    index = 0;
+    update();
+    find('next').focus();
+  });
+  window.addEventListener('openai:set_globals', (event) => {
+    restore(event.detail?.globals?.widgetState);
+    render();
+  });
+  restore(window.openai?.widgetState);
+  render();
+})();
+</script>
+
+
+
+
+

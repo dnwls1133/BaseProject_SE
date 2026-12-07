@@ -147,7 +147,7 @@ A* 탐색 노드/예산 대기/실패/부분 경로, 그림자 인스턴스, 작
 절대 타이머 주기, 경로 탐색 예산, 정적 소품 행렬/Scene 경계 재사용, 글꼴 측정 분리/LRU, 그림자 제외, 작은 구체 LOD, 후면 컬링을 적용했다. 실측/60 FPS 달성은 미확인이다. 사용자 실행 로그를 받은 후 같은 조건의 프레임 p95/max, cpu_npc_path_ms, cpu_scene_prepare_ms, cpu_model_draw_ms, cpu_label_rasterize_ms 및 GPU 구간으로 평가한다.
 
 ## 월드 관측 — 2026-10-12
-- cpu_world_monitor_snapshot_ms: 첫 레벨에서 약 1초마다 상태 JSON을 구성하고 작업 스레드에 제출하는 게임 스레드 시간. 별도 스레드의 파일 I/O는 포함하지 않는다. 대기 스냅샷은 최신 하나만 유지한다.
+- cpu_world_monitor_snapshot_ms: 첫 레벨에서 약 1초마다 상태를 수집하고 작업 스레드에 제출하는 게임 스레드 시간. 2026-12-03 개선 이후 JSON 구성과 파일 I/O는 별도 스레드에서 수행한다. 대기 스냅샷은 최신 하나만 유지한다.
 - snapshot.json의 attack_attempts/hits/misses/damage_dealt와 last_attack은 현재 세션 진단이다. 준비 취소는 완료 시도 수에 포함하지 않으며 damage_dealt는 NPC/몬스터 체력 감소량만 포함한다. 영속 사건 전체 기록은 기존 JSONL을 사용한다. 모니터 최근 사건은 제한된 History다.
 - 새 궤적/파편도 기존 3D 배치를 사용하나 실제 draw call/인스턴스/GPU 비용은 사용자 실측으로 판단한다. 빌드·실행·테스트·성능 확인은 수행하지 않았다.
 
@@ -160,6 +160,19 @@ A* 탐색 노드/예산 대기/실패/부분 경로, 그림자 인스턴스, 작
 - cpu_npc_goal_planning_ms: 목표 유지/완료 판단, 알려진 작업장 후보 평가와 단계 선택 시간. npc_plan_transition_count: 실제 실행 단계 전환 횟수. 부모 NpcLife 시간과 중복 합산하지 않는다.
 - society_change의 npc_goal_selected/npc_plan_stage에 계획 ID와 원인·판단 값을 기록한다. 모니터의 behavior_model, plan 및 계약 담당자 필드로 실행 버전과 정체 지점을 구분한다. 성능 실측 전이다.
 
+## 2026-12-03 프레임 정체 분석
+
+사용자 실행 로그 `profile-2026-12-3-14-39-2-11968-0.jsonl`의 20프레임 이상인 65개
+구간에서 중앙 FPS는 55.23, 프레임 간격 구간 p95의 중앙값은 34.11ms였다.
+관측 스냅샷에 최대 102.59ms가 걸린 구간에서는 게임 업데이트 최대값이 110.10ms였다.
+마지막 구간의 GPU 프레임 p95는 9.05ms였다.
+
+관측 상태 수집은 게임 스레드에 두고 JSON 직렬화와 파일·HTTP 발행을 작업 스레드로 옮겼다.
+Scene Graph에서는 노드 또는 상위 변환이 바뀔 때 월드 행렬을 갱신하고, 일반 아핀 변환의
+경계는 중심과 반경으로 계산한다. 수정 후 사용자 실행에서
+`cpu_world_monitor_snapshot_ms`, `cpu_scene_prepare_ms`, `frame_present_interval_ms`를
+비교한다. 새 맵은 배치·동선 자체가 바뀌었으므로 장면별 GPU 비용은 기존 로그와 구분한다.
+
 ## 3D 시각 효과 계측
 
 `world_3d_vfx_instance_count`는 반투명 효과 배치에 제출한 쿼드 개수다. 효과가 있는
@@ -167,6 +180,18 @@ A* 탐색 노드/예산 대기/실패/부분 경로, 그림자 인스턴스, 작
 `cpu_world_3d_vfx_submit_ms`는 이때의 버퍼 업로드와 GL 명령 제출 시간이며
 `cpu_world_3d_ms`에 포함된다. 셰이더와 효과의 GPU 비용은 같은 구성과 시점에서
 `gpu_world_ms`로 비교한다.
+
+## 월드 저장과 생활 판단 정체
+
+기존 Debug 실행 `profile-2026-12-3-15-7-38-26272`에서 20프레임 이상인 구간의 FPS
+중앙값은 약 59.3이었다. 가장 긴 저장 두 번은 `cpu_world_save_ms`가 약 1,174ms와
+1,172ms였다. 저장 스키마 10은 값이 연속으로 같은 오염 셀을 `war_cells` 레코드로
+기록하고, 스키마 9의 기존 개별 `war_cell`도 읽는다. 기존 동부 확장판 저장의 오염
+데이터를 대조하면 61,440줄이 682줄로 줄며 각 셀 값은 그대로다.
+
+생활 목표 판단에서 더 유리한 자리만 점유 조회하고 교역 조건을 충족한 주민만 주문을
+검색한다. 수정 후 로그에서는 `cpu_world_save_ms`, `cpu_npc_goal_planning_ms`,
+`gpu_world_ms`와 `frame_present_interval_ms`를 비교한다.
 
 블룸과 스킬 조명 보강 후에는 `postprocess_bloom_pixel_count`로 가로·세로 버퍼의
 픽셀 수를, `world_3d_vfx_light_count`로 실제 월드 패스에 전달된 순간 광원 수를 확인한다.

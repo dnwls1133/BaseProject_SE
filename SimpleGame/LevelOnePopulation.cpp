@@ -4,6 +4,7 @@
 #include "Profiler.h"
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <random>
 
 bool LevelOne::PlaceWildernessEnemy(Enemy& enemy, bool relocating)
@@ -84,61 +85,86 @@ std::vector<Point> LevelOne::PrepareWildernessSpawns(const LevelData& definition
     {
         return candidates;
     }
-    const auto isVillageCenter = [&](int x, int y)
+    std::map<std::pair<int, int>, int> junctions;
+    std::vector<int> components;
+    const auto junction = [&](int x, int y)
     {
-        return std::any_of(definition.regions.begin(), definition.regions.end(),
-                           [&](const RegionDefinition& region)
-                           {
-                               return region.villageRadius > 0 && region.x == x && region.y == y;
-                           });
+        const auto [it, added] = junctions.try_emplace({x, y}, int(components.size()));
+        if (added)
+        {
+            components.push_back(it->second);
+        }
+        return it->second;
     };
-    std::vector<const WorldRoad*> corridors;
+    const auto component = [&](int id)
+    {
+        while (id != components[id])
+        {
+            components[id] = components[components[id]];
+            id = components[id];
+        }
+        return id;
+    };
+    // Consecutive road records share junctions, including bends between settlement centers.
     for (const auto& road : definition.roads)
     {
-        if (isVillageCenter(road.ax, road.ay) && isVillageCenter(road.bx, road.by))
+        const int start = junction(road.ax, road.ay);
+        const int end = junction(road.bx, road.by);
+        components[component(end)] = component(start);
+    }
+    std::vector<int> settlements(components.size());
+    for (const auto& region : definition.regions)
+    {
+        if (region.villageRadius > 0)
         {
-            corridors.push_back(&road);
+            const auto it = junctions.find({region.x, region.y});
+            if (it != junctions.end())
+            {
+                ++settlements[component(it->second)];
+            }
         }
     }
+
+    // Paint the corridor once so candidate checks do not scan every segment for every cell.
     constexpr int CorridorRadius = 24;
+    std::vector<bool> betweenVillages(terrain.Width * terrain.Height);
+    for (const auto& road : definition.roads)
+    {
+        if (settlements[component(junctions.at({road.ax, road.ay}))] < 2)
+        {
+            continue;
+        }
+        const float dx = float(road.bx - road.ax), dy = float(road.by - road.ay);
+        const float length2 = dx * dx + dy * dy;
+        if (length2 == 0)
+        {
+            continue;
+        }
+        const int minX = std::max(2, std::min(road.ax, road.bx) - CorridorRadius);
+        const int maxX = std::min(terrain.Width - 2, std::max(road.ax, road.bx) + CorridorRadius);
+        const int minY = std::max(2, std::min(road.ay, road.by) - CorridorRadius);
+        const int maxY = std::min(terrain.Height - 2, std::max(road.ay, road.by) + CorridorRadius);
+        for (int y = minY + minY % 2; y <= maxY; y += 2)
+        {
+            for (int x = minX + minX % 2; x <= maxX; x += 2)
+            {
+                const float px = x + .5f - road.ax, py = y + .5f - road.ay;
+                const float t = std::clamp((px * dx + py * dy) / length2, 0.f, 1.f);
+                const float ox = px - t * dx, oy = py - t * dy;
+                if (ox * ox + oy * oy <= CorridorRadius * CorridorRadius)
+                {
+                    betweenVillages[y * terrain.Width + x] = true;
+                }
+            }
+        }
+    }
     for (const auto& cell : terrain.reachable)
     {
-        // Uniformly sparse navigation candidates reduce repeated collision work.
-        if ((cell.x % 2) || (cell.y % 2))
+        if (!betweenVillages[cell.y * terrain.Width + cell.x])
         {
             continue;
         }
         Point point{cell.x + .5f, cell.y + .5f};
-        bool betweenVillages = false;
-        for (const auto* corridor : corridors)
-        {
-            const auto& road = *corridor;
-            if (cell.x < std::min(road.ax, road.bx) - CorridorRadius ||
-                cell.x > std::max(road.ax, road.bx) + CorridorRadius ||
-                cell.y < std::min(road.ay, road.by) - CorridorRadius ||
-                cell.y > std::max(road.ay, road.by) + CorridorRadius)
-            {
-                continue;
-            }
-            const float dx = float(road.bx - road.ax), dy = float(road.by - road.ay);
-            const float length2 = dx * dx + dy * dy;
-            if (length2 <= 0)
-            {
-                continue;
-            }
-            const float t = std::clamp(
-                ((point.x - road.ax) * dx + (point.y - road.ay) * dy) / length2, 0.f, 1.f);
-            if (std::hypot(point.x - road.ax - t * dx, point.y - road.ay - t * dy) <=
-                CorridorRadius)
-            {
-                betweenVillages = true;
-                break;
-            }
-        }
-        if (!betweenVillages)
-        {
-            continue;
-        }
         const bool village = std::any_of(definition.regions.begin(), definition.regions.end(),
                                          [&](const RegionDefinition& region)
                                          {

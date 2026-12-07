@@ -44,3 +44,6 @@ market black_bridge black_bridge_warehouse black_bridge_market black_bridge_clin
 recipe black_bridge_farm 0 2 0.3 4 10 .8
 market hush_observatory hush_observatory_warehouse hush_observatory_market hush_observatory_clinic 95 7 34 10 10
 recipe hush_observatory_clinic 1 0 1 4 10 .8
+
+# Frontier specialities: checkpoint materials, quarantine medicine, refugee food, observatory archives.
+recipe salt_crossing_archive 2 0 0.4 5 12 .9

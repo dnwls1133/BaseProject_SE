@@ -1,55 +1,101 @@
 version 1
 asset Altar Resources/Meshes/Altar.rmesh
+detail Altar Resources/Detail/Altar.rlod
 asset Arch_Ruined_2m Resources/Meshes/Arch_Ruined_2m.rmesh
+detail Arch_Ruined_2m Resources/Detail/Arch_Ruined_2m.rlod
+asset Archive_WetSlabs Resources/Meshes/Archive_WetSlabs.rmesh
+detail Archive_WetSlabs Resources/Detail/Archive_WetSlabs.rlod
+asset Archive_WetWindow Resources/Meshes/Archive_WetWindow.rmesh
+detail Archive_WetWindow Resources/Detail/Archive_WetWindow.rlod
 asset Barrel Resources/Meshes/Barrel.rmesh
+detail Barrel Resources/Detail/Barrel.rlod
 asset Bed_Straw Resources/Meshes/Bed_Straw.rmesh
+detail Bed_Straw Resources/Detail/Bed_Straw.rlod
 asset Bench Resources/Meshes/Bench.rmesh
+detail Bench Resources/Detail/Bench.rlod
 asset BloodVial Resources/Meshes/BloodVial.rmesh
+detail BloodVial Resources/Detail/BloodVial.rlod
 asset Body_7H Resources/Meshes/Body_7H.rmesh
+detail Body_7H Resources/Detail/Body_7H.rlod
 gait Body_7H 1.1333333 2.1750000
 asset Boss_BroodMatriarch Resources/Meshes/Boss_BroodMatriarch.rmesh
+detail Boss_BroodMatriarch Resources/Detail/Boss_BroodMatriarch.rlod
 gait Boss_BroodMatriarch 0.9350000 1.8150000
 asset Boss_CrownedAbomination Resources/Meshes/Boss_CrownedAbomination.rmesh
+detail Boss_CrownedAbomination Resources/Detail/Boss_CrownedAbomination.rlod
 gait Boss_CrownedAbomination 3.0600000 5.8725000
 asset Boss_HiveHart Resources/Meshes/Boss_HiveHart.rmesh
+detail Boss_HiveHart Resources/Detail/Boss_HiveHart.rlod
 gait Boss_HiveHart 1.3200000 2.6400000
 asset Bowl Resources/Meshes/Bowl.rmesh
+detail Bowl Resources/Detail/Bowl.rlod
 asset Bucket Resources/Meshes/Bucket.rmesh
+detail Bucket Resources/Detail/Bucket.rlod
 asset Cauldron Resources/Meshes/Cauldron.rmesh
+detail Cauldron Resources/Detail/Cauldron.rlod
 asset Chair Resources/Meshes/Chair.rmesh
+detail Chair Resources/Detail/Chair.rlod
 asset Chest_Hinged Resources/Meshes/Chest_Hinged.rmesh
+detail Chest_Hinged Resources/Detail/Chest_Hinged.rlod
 asset Chimney Resources/Meshes/Chimney.rmesh
+detail Chimney Resources/Detail/Chimney.rlod
 asset ColdHearth Resources/Meshes/ColdHearth.rmesh
+detail ColdHearth Resources/Detail/ColdHearth.rlod
 asset Colony_Large Resources/Meshes/Colony_Large.rmesh
+detail Colony_Large Resources/Detail/Colony_Large.rlod
 asset Colony_Small Resources/Meshes/Colony_Small.rmesh
+detail Colony_Small Resources/Detail/Colony_Small.rlod
 asset Crate_Large Resources/Meshes/Crate_Large.rmesh
+detail Crate_Large Resources/Detail/Crate_Large.rlod
 asset Crate_Small Resources/Meshes/Crate_Small.rmesh
+detail Crate_Small Resources/Detail/Crate_Small.rlod
 asset Danger_RibBrute Resources/Meshes/Danger_RibBrute.rmesh
+detail Danger_RibBrute Resources/Detail/Danger_RibBrute.rlod
 gait Danger_RibBrute 2.2440000 4.3065000
 asset Danger_ThornHound Resources/Meshes/Danger_ThornHound.rmesh
+detail Danger_ThornHound Resources/Detail/Danger_ThornHound.rlod
 gait Danger_ThornHound 0.8000000 1.6000000
 asset Danger_ThornWeaver Resources/Meshes/Danger_ThornWeaver.rmesh
+detail Danger_ThornWeaver Resources/Detail/Danger_ThornWeaver.rlod
 gait Danger_ThornWeaver 0.5666667 1.1000000
 asset Door_Hinged Resources/Meshes/Door_Hinged.rmesh
+detail Door_Hinged Resources/Detail/Door_Hinged.rlod
 asset Egg_Cluster Resources/Meshes/Egg_Cluster.rmesh
+detail Egg_Cluster Resources/Detail/Egg_Cluster.rlod
 asset Fallen_Log Resources/Meshes/Fallen_Log.rmesh
+detail Fallen_Log Resources/Detail/Fallen_Log.rlod
 asset Fence_2m Resources/Meshes/Fence_2m.rmesh
+detail Fence_2m Resources/Detail/Fence_2m.rlod
 asset Floor_Stone_2m Resources/Meshes/Floor_Stone_2m.rmesh
+detail Floor_Stone_2m Resources/Detail/Floor_Stone_2m.rlod
 asset Floor_Wood_2m Resources/Meshes/Floor_Wood_2m.rmesh
+detail Floor_Wood_2m Resources/Detail/Floor_Wood_2m.rlod
 asset Foundation_Corner Resources/Meshes/Foundation_Corner.rmesh
+detail Foundation_Corner Resources/Detail/Foundation_Corner.rlod
 asset Gable_Triangle_2m Resources/Meshes/Gable_Triangle_2m.rmesh
+detail Gable_Triangle_2m Resources/Detail/Gable_Triangle_2m.rlod
 asset Grass_Dry_Clump Resources/Meshes/Grass_Dry_Clump.rmesh
+detail Grass_Dry_Clump Resources/Detail/Grass_Dry_Clump.rlod
 asset Grass_Fungal Resources/Meshes/Grass_Fungal.rmesh
+detail Grass_Fungal Resources/Detail/Grass_Fungal.rlod
 asset Grass_Reeds Resources/Meshes/Grass_Reeds.rmesh
+detail Grass_Reeds Resources/Detail/Grass_Reeds.rlod
 asset Ground_Contaminated Resources/Meshes/Ground_Contaminated.rmesh
+detail Ground_Contaminated Resources/Detail/Ground_Contaminated.rlod
 asset Ground_GraveSoil Resources/Meshes/Ground_GraveSoil.rmesh
+detail Ground_GraveSoil Resources/Detail/Ground_GraveSoil.rlod
 asset Ground_Mycelium Resources/Meshes/Ground_Mycelium.rmesh
+detail Ground_Mycelium Resources/Detail/Ground_Mycelium.rlod
 asset Ground_Stone Resources/Meshes/Ground_Stone.rmesh
+detail Ground_Stone Resources/Detail/Ground_Stone.rlod
 asset Healer Resources/Meshes/Healer.rmesh
+detail Healer Resources/Detail/Healer.rlod
 gait Healer 1.1333333 2.1750000
 asset InfectedWanderer Resources/Meshes/InfectedWanderer.rmesh
+detail InfectedWanderer Resources/Detail/InfectedWanderer.rlod
 gait InfectedWanderer 1.1333333 2.1750000
 asset Lantern Resources/Meshes/Lantern.rmesh
+detail Lantern Resources/Detail/Lantern.rlod
 asset LevelOne_AshWeaver Resources/Meshes/LevelOne_AshWeaver.rmesh
 gait LevelOne_AshWeaver 0.3683333 0.7150000
 asset LevelOne_AshWeaver_High Resources/Meshes/LevelOne_AshWeaver_High.rmesh
@@ -85,48 +131,91 @@ asset LevelOne_Warden Resources/Meshes/LevelOne_Warden.rmesh
 detail LevelOne_Warden Resources/Detail/LevelOne_Warden.rlod
 gait LevelOne_Warden 1.1333333 2.1750000
 asset Mycelium_Roots Resources/Meshes/Mycelium_Roots.rmesh
+detail Mycelium_Roots Resources/Detail/Mycelium_Roots.rlod
 asset Pilgrim Resources/Meshes/Pilgrim.rmesh
+detail Pilgrim Resources/Detail/Pilgrim.rlod
 gait Pilgrim 1.1333333 2.1750000
 asset Plate Resources/Meshes/Plate.rmesh
+detail Plate Resources/Detail/Plate.rlod
 asset Post_1m2 Resources/Meshes/Post_1m2.rmesh
+detail Post_1m2 Resources/Detail/Post_1m2.rlod
 asset Post_2m4 Resources/Meshes/Post_2m4.rmesh
+detail Post_2m4 Resources/Detail/Post_2m4.rlod
 asset Reliquary Resources/Meshes/Reliquary.rmesh
+detail Reliquary Resources/Detail/Reliquary.rlod
 asset Rock_Large Resources/Meshes/Rock_Large.rmesh
+detail Rock_Large Resources/Detail/Rock_Large.rlod
 asset Rock_Medium Resources/Meshes/Rock_Medium.rmesh
+detail Rock_Medium Resources/Detail/Rock_Medium.rlod
 asset Rock_Small Resources/Meshes/Rock_Small.rmesh
+detail Rock_Small Resources/Detail/Rock_Small.rlod
 asset Rock_Spire Resources/Meshes/Rock_Spire.rmesh
+detail Rock_Spire Resources/Detail/Rock_Spire.rlod
 asset Roof_Ridge_2m Resources/Meshes/Roof_Ridge_2m.rmesh
+detail Roof_Ridge_2m Resources/Detail/Roof_Ridge_2m.rlod
 asset Roof_Slate_2m Resources/Meshes/Roof_Slate_2m.rmesh
+detail Roof_Slate_2m Resources/Detail/Roof_Slate_2m.rlod
 asset Roof_Wood_2m Resources/Meshes/Roof_Wood_2m.rmesh
+detail Roof_Wood_2m Resources/Detail/Roof_Wood_2m.rlod
 asset Rubble_Cluster Resources/Meshes/Rubble_Cluster.rmesh
+detail Rubble_Cluster Resources/Detail/Rubble_Cluster.rlod
 asset Sack Resources/Meshes/Sack.rmesh
+detail Sack Resources/Detail/Sack.rlod
+asset SaltRoad_Handcart Resources/Meshes/SaltRoad_Handcart.rmesh
+detail SaltRoad_Handcart Resources/Detail/SaltRoad_Handcart.rlod
+asset SaltRoad_Stockade Resources/Meshes/SaltRoad_Stockade.rmesh
+detail SaltRoad_Stockade Resources/Detail/SaltRoad_Stockade.rlod
 asset Scavenger Resources/Meshes/Scavenger.rmesh
+detail Scavenger Resources/Detail/Scavenger.rlod
 gait Scavenger 1.1333333 2.1750000
 asset Shelf Resources/Meshes/Shelf.rmesh
+detail Shelf Resources/Detail/Shelf.rlod
 asset Shovel Resources/Meshes/Shovel.rmesh
+detail Shovel Resources/Detail/Shovel.rlod
 asset Shrine_MutantSaint Resources/Meshes/Shrine_MutantSaint.rmesh
+detail Shrine_MutantSaint Resources/Detail/Shrine_MutantSaint.rlod
 asset Stairs_2m Resources/Meshes/Stairs_2m.rmesh
+detail Stairs_2m Resources/Detail/Stairs_2m.rlod
 asset Stool Resources/Meshes/Stool.rmesh
+detail Stool Resources/Detail/Stool.rlod
 asset Table Resources/Meshes/Table.rmesh
+detail Table Resources/Detail/Table.rlod
 asset Tree_Dead_A Resources/Meshes/Tree_Dead_A.rmesh
+detail Tree_Dead_A Resources/Detail/Tree_Dead_A.rlod
 asset Tree_Dead_B Resources/Meshes/Tree_Dead_B.rmesh
+detail Tree_Dead_B Resources/Detail/Tree_Dead_B.rlod
 asset Tree_Infected Resources/Meshes/Tree_Infected.rmesh
+detail Tree_Infected Resources/Detail/Tree_Infected.rlod
 asset Tree_Stump Resources/Meshes/Tree_Stump.rmesh
+detail Tree_Stump Resources/Detail/Tree_Stump.rlod
 asset Wall_Doorway_2m Resources/Meshes/Wall_Doorway_2m.rmesh
+detail Wall_Doorway_2m Resources/Detail/Wall_Doorway_2m.rlod
 asset Wall_Plaster_2m Resources/Meshes/Wall_Plaster_2m.rmesh
+detail Wall_Plaster_2m Resources/Detail/Wall_Plaster_2m.rlod
 asset Wall_Ruined_2m Resources/Meshes/Wall_Ruined_2m.rmesh
+detail Wall_Ruined_2m Resources/Detail/Wall_Ruined_2m.rlod
 asset Wall_Stone_2m Resources/Meshes/Wall_Stone_2m.rmesh
+detail Wall_Stone_2m Resources/Detail/Wall_Stone_2m.rlod
 asset Wall_Timber_2m Resources/Meshes/Wall_Timber_2m.rmesh
+detail Wall_Timber_2m Resources/Detail/Wall_Timber_2m.rlod
 asset Wall_Window_2m Resources/Meshes/Wall_Window_2m.rmesh
+detail Wall_Window_2m Resources/Detail/Wall_Window_2m.rlod
 asset Warden Resources/Meshes/Warden.rmesh
+detail Warden Resources/Detail/Warden.rlod
 gait Warden 1.1333333 2.1750000
+asset Warehouse_Deck Resources/Meshes/Warehouse_Deck.rmesh
+detail Warehouse_Deck Resources/Detail/Warehouse_Deck.rlod
 asset Weak_AshWeaver Resources/Meshes/Weak_AshWeaver.rmesh
+detail Weak_AshWeaver Resources/Detail/Weak_AshWeaver.rlod
 gait Weak_AshWeaver 0.3683333 0.7150000
 asset Weak_HollowThrall Resources/Meshes/Weak_HollowThrall.rmesh
+detail Weak_HollowThrall Resources/Detail/Weak_HollowThrall.rlod
 gait Weak_HollowThrall 1.7340000 3.3277500
 asset Weak_StarvedHound Resources/Meshes/Weak_StarvedHound.rmesh
+detail Weak_StarvedHound Resources/Detail/Weak_StarvedHound.rlod
 gait Weak_StarvedHound 0.6400000 1.2800000
 asset WorkHammer Resources/Meshes/WorkHammer.rmesh
+detail WorkHammer Resources/Detail/WorkHammer.rlod
 detail_variant LevelOne_Duelist LevelOne_Duelist_High
 detail_variant LevelOne_HollowThrall LevelOne_HollowThrall_High
 detail_variant LevelOne_AshWeaver LevelOne_AshWeaver_High
@@ -171,7 +260,7 @@ prefab Corpse 180 1.0
 part Corpse InfectedWanderer 0 0 0 0 1 1 1
 freeze Corpse Death 1
 prefab Fence 180 1.0
-part Fence Fence_2m 0 0 0 0 1 1 1
+part Fence SaltRoad_Stockade 0 0 0 0 1 1 1
 prefab DeadTree 180 1.0
 part DeadTree Tree_Dead_A 0 0 0 0 1 1 1
 prefab BlightedTree 180 1.0
@@ -192,7 +281,7 @@ part BloodChapel Roof_Slate_2m 0.75 2.4 0 180 0.75 1 1.5
 part BloodChapel Chimney 1 2.1 -0.8 0 0.7 0.7 0.7
 part BloodChapel Shrine_MutantSaint 0 0 -0.5 0 0.65 0.65 0.65
 prefab UnionStorehouse 180 1.0
-part UnionStorehouse Floor_Stone_2m 0 0 0 0 1.5 1 1.5
+part UnionStorehouse Warehouse_Deck 0 0 0 0 1.5 1 1.5
 part UnionStorehouse Wall_Plaster_2m 0 0 -1.5 0 1.5 1 1
 part UnionStorehouse Wall_Plaster_2m -1.5 0 0 90 1.5 1 1
 part UnionStorehouse Wall_Plaster_2m 1.5 0 0 90 1.5 1 1
@@ -205,10 +294,10 @@ part MyceliumSanctum Colony_Large 0 0 0 0 1.6 1.6 1.6
 part MyceliumSanctum Mycelium_Roots 1 0 0 0 1 1 1
 part MyceliumSanctum Egg_Cluster -0.8 0 0.7 0 1 1 1
 prefab BloodObservatory 180 1.0
-part BloodObservatory Floor_Stone_2m 0 0 0 0 1.5 1 1.5
-part BloodObservatory Wall_Plaster_2m 0 0 -1.5 0 1.5 1 1
-part BloodObservatory Wall_Window_2m -1.5 0 0 90 1.5 1 1
-part BloodObservatory Wall_Window_2m 1.5 0 0 90 1.5 1 1
+part BloodObservatory Archive_WetSlabs 0 0 0 0 1.5 1 1.5
+part BloodObservatory Wall_Stone_2m 0 0 -1.5 0 1.5 1 1
+part BloodObservatory Archive_WetWindow -1.5 0 0 90 1.5 1 1
+part BloodObservatory Archive_WetWindow 1.5 0 0 90 1.5 1 1
 part BloodObservatory Wall_Doorway_2m 0 0 1.5 0 1.5 1 1
 part BloodObservatory Roof_Slate_2m -0.75 2.4 0 0 0.75 1 1.5
 part BloodObservatory Roof_Slate_2m 0.75 2.4 0 180 0.75 1 1.5
@@ -269,6 +358,8 @@ prefab ResourceChest 180 1.0
 part ResourceChest Chest_Hinged 0 0 0 0 1 1 1
 prefab ResourceBarrel 180 1.0
 part ResourceBarrel Barrel 0 0 0 0 1 1 1
+prefab ResourceHandcart 180 1.0
+part ResourceHandcart SaltRoad_Handcart 0 0 0 0 1 1 1
 prefab ResourceGrass 180 1.0
 part ResourceGrass Grass_Dry_Clump 0 0 0 0 1 1 1
 prefab ResourceReeds 180 1.0
@@ -287,3 +378,4 @@ bind meadow_grass ResourceGrass
 bind marsh_reeds ResourceReeds
 bind hive_eggs ResourceEggs
 bind wild_rock ResourceRock
+bind cart ResourceHandcart

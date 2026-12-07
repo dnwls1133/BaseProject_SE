@@ -1,0 +1,28 @@
+version 1
+# lesson faction pattern required-level successful-hits prerequisite-pattern
+# purge learns purification and radiant battle orders
+lesson purge 2 2 3 1
+lesson purge 3 3 7 2
+lesson purge 11 3 7 1
+lesson purge 17 4 12 3
+lesson purge 20 6 24 17
+lesson purge 21 8 36 20
+# union develops barriers, merchant craft and refuge charms
+lesson union 2 2 3 1
+lesson union 14 3 7 2
+lesson union 18 4 12 14
+lesson union 22 4 12 1
+lesson union 15 6 24 14
+lesson union 19 8 36 18
+# research develops seals and blood optics
+lesson research 2 2 3 1
+lesson research 8 3 7 2
+lesson research 9 4 12 8
+lesson research 12 4 12 1
+lesson research 10 6 24 9
+lesson research 13 8 36 12
+# hive uses biological mutations, never a human faction's school
+lesson hive 4 2 3 5
+lesson hive 6 3 7 5
+lesson hive 7 4 12 4
+lesson hive 23 6 24 7

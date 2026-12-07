@@ -36,6 +36,11 @@ void WorldSociety::Damage(int attacker, int target, float amount, WorldSimulatio
                starvation ? "지속된 굶주림" : "무력 충돌");
     regions[victim.region].fear =
         std::min(1.f, regions[victim.region].fear + (starvation ? .005f : .03f));
+    if (attacker >= 0 && attacker != target && victim.health < before)
+    {
+        AwardCombatExperience(attacker, 3 + static_cast<int>((before - victim.health) / 3),
+                              !victim.Alive());
+    }
     if (attacker >= 0)
     {
         if (victim.Alive() && npcs[attacker].Alive())

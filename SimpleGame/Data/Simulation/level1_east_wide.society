@@ -1,5 +1,5 @@
 version 1
-rules 6 60 24 720 720 32 14 3 1.5 .8 2 -45
+rules 6 12 24 720 720 32 14 3 1.5 .8 2 -45
 weights .15 .2 .6 .8 .4 .5 .3 .9 .5 .8
 faction purge "정화 기사단" "마을의 생존을 위해 군체를 불태운다" graves PurgeArmor .84 .78 .6 .95 20
 faction hive "군체" "의지와 생명을 하나의 감염망으로 흡수한다" growth SporeMantle .55 .14 .32 -.95 20
@@ -16,130 +16,130 @@ territory marsh hive .6 .3 .8 .2 .2
 territory burial hive .6 .3 .8 .2 .2
 territory redfield hive .6 .3 .8 .2 .2
 territory shallows hive .6 .3 .8 .2 .2
-npc refuge_00 "피난촌 보급 상인 1" merchant profit purge refuge Pilgrim 48 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_01 "피난촌 보급 상인 2" merchant profit purge refuge Pilgrim 51 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_02 "피난촌 보급 상인 3" merchant profit purge refuge Pilgrim 54 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_03 "피난촌 전령 4" merchant connect purge refuge Pilgrim 57 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc refuge_04 "피난촌 전령 5" merchant connect purge refuge Pilgrim 60 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc refuge_05 "피난촌 의무관 6" healer aid purge refuge Pilgrim 48 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_06 "피난촌 의무관 7" healer aid purge refuge Pilgrim 51 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_07 "피난촌 기록관 8" scholar survive purge refuge Pilgrim 54 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_08 "피난촌 기록관 9" scholar survive purge refuge Pilgrim 57 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_09 "피난촌 주민 10" refugee survive purge refuge Pilgrim 60 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_10 "피난촌 주민 11" refugee survive purge refuge Pilgrim 48 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_11 "피난촌 주민 12" refugee survive purge refuge Pilgrim 51 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_12 "피난촌 주민 13" refugee survive purge refuge Pilgrim 54 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_13 "피난촌 주민 14" refugee survive purge refuge Pilgrim 57 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc refuge_14 "피난촌 정화 기사 15" guard purify purge refuge Pilgrim 60 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc refuge_15 "피난촌 정화 기사 16" guard purify purge refuge Pilgrim 48 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc refuge_16 "피난촌 정화 기사 17" guard purify purge refuge Pilgrim 51 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc refuge_17 "피난촌 정화 기사 18" guard purify purge refuge Pilgrim 54 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc refuge_18 "피난촌 정화 기사 19" guard purify purge refuge Pilgrim 57 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc refuge_19 "피난촌 정화 기사 20" guard purify purge refuge Pilgrim 60 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc pilgrimage_00 "보급촌 보급 상인 1" merchant profit purge pilgrimage Pilgrim 122 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_01 "보급촌 보급 상인 2" merchant profit purge pilgrimage Pilgrim 125 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_02 "보급촌 보급 상인 3" merchant profit purge pilgrimage Pilgrim 128 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_03 "보급촌 전령 4" merchant connect purge pilgrimage Pilgrim 131 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc pilgrimage_04 "보급촌 전령 5" merchant connect purge pilgrimage Pilgrim 134 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc pilgrimage_05 "보급촌 의무관 6" healer aid purge pilgrimage Pilgrim 122 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_06 "보급촌 의무관 7" healer aid purge pilgrimage Pilgrim 125 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_07 "보급촌 기록관 8" scholar survive purge pilgrimage Pilgrim 128 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_08 "보급촌 기록관 9" scholar survive purge pilgrimage Pilgrim 131 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_09 "보급촌 주민 10" refugee survive purge pilgrimage Pilgrim 134 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_10 "보급촌 주민 11" refugee survive purge pilgrimage Pilgrim 122 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_11 "보급촌 주민 12" refugee survive purge pilgrimage Pilgrim 125 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_12 "보급촌 주민 13" refugee survive purge pilgrimage Pilgrim 128 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_13 "보급촌 주민 14" refugee survive purge pilgrimage Pilgrim 131 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc pilgrimage_14 "보급촌 정화 기사 15" guard purify purge pilgrimage Pilgrim 134 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc pilgrimage_15 "보급촌 정화 기사 16" guard purify purge pilgrimage Pilgrim 122 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc pilgrimage_16 "보급촌 정화 기사 17" guard purify purge pilgrimage Pilgrim 125 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc pilgrimage_17 "보급촌 정화 기사 18" guard purify purge pilgrimage Pilgrim 128 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc pilgrimage_18 "보급촌 정화 기사 19" guard purify purge pilgrimage Pilgrim 131 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc pilgrimage_19 "보급촌 정화 기사 20" guard purify purge pilgrimage Pilgrim 134 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc graves_00 "요새 기사단장 1" leader survive purge graves Pilgrim 196 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_01 "요새 보급 상인 2" merchant profit purge graves Pilgrim 199 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_02 "요새 보급 상인 3" merchant profit purge graves Pilgrim 202 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_03 "요새 전령 4" merchant connect purge graves Pilgrim 205 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc graves_04 "요새 전령 5" merchant connect purge graves Pilgrim 208 58 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc graves_05 "요새 의무관 6" healer aid purge graves Pilgrim 196 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_06 "요새 의무관 7" healer aid purge graves Pilgrim 199 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_07 "요새 기록관 8" scholar survive purge graves Pilgrim 202 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_08 "요새 기록관 9" scholar survive purge graves Pilgrim 205 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_09 "요새 주민 10" refugee survive purge graves Pilgrim 208 61 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_10 "요새 주민 11" refugee survive purge graves Pilgrim 196 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_11 "요새 주민 12" refugee survive purge graves Pilgrim 199 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_12 "요새 주민 13" refugee survive purge graves Pilgrim 202 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_13 "요새 주민 14" refugee survive purge graves Pilgrim 205 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc graves_14 "요새 정화 기사 15" guard purify purge graves Pilgrim 208 64 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc graves_15 "요새 정화 기사 16" guard purify purge graves Pilgrim 196 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc graves_16 "요새 정화 기사 17" guard purify purge graves Pilgrim 199 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc graves_17 "요새 정화 기사 18" guard purify purge graves Pilgrim 202 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc graves_18 "요새 정화 기사 19" guard purify purge graves Pilgrim 205 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc graves_19 "요새 정화 기사 20" guard purify purge graves Pilgrim 208 67 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc cathedral_00 "수도원 보급 상인 1" merchant profit purge cathedral Pilgrim 159 122 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_01 "수도원 보급 상인 2" merchant profit purge cathedral Pilgrim 162 122 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_02 "수도원 보급 상인 3" merchant profit purge cathedral Pilgrim 165 122 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_03 "수도원 전령 4" merchant connect purge cathedral Pilgrim 168 122 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc cathedral_04 "수도원 전령 5" merchant connect purge cathedral Pilgrim 171 122 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
-npc cathedral_05 "수도원 의무관 6" healer aid purge cathedral Pilgrim 159 125 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_06 "수도원 의무관 7" healer aid purge cathedral Pilgrim 162 125 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_07 "수도원 기록관 8" scholar survive purge cathedral Pilgrim 165 125 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_08 "수도원 기록관 9" scholar survive purge cathedral Pilgrim 168 125 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_09 "수도원 주민 10" refugee survive purge cathedral Pilgrim 171 125 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_10 "수도원 주민 11" refugee survive purge cathedral Pilgrim 159 128 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_11 "수도원 주민 12" refugee survive purge cathedral Pilgrim 162 128 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_12 "수도원 주민 13" refugee survive purge cathedral Pilgrim 165 128 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_13 "수도원 주민 14" refugee survive purge cathedral Pilgrim 168 128 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
-npc cathedral_14 "수도원 정화 기사 15" guard purify purge cathedral Pilgrim 171 128 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc cathedral_15 "수도원 정화 기사 16" guard purify purge cathedral Pilgrim 159 131 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc cathedral_16 "수도원 정화 기사 17" guard purify purge cathedral Pilgrim 162 131 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc cathedral_17 "수도원 정화 기사 18" guard purify purge cathedral Pilgrim 165 131 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc cathedral_18 "수도원 정화 기사 19" guard purify purge cathedral Pilgrim 168 131 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc cathedral_19 "수도원 정화 기사 20" guard purify purge cathedral Pilgrim 171 131 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
-npc growth_00 "군체 골격 분쇄자 1" leader connect hive growth Brute 85 122 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
-npc growth_01 "군체 갈고리 잠식자 2" guard connect hive growth Crawler 88 122 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_02 "군체 포자 토사체 3" guard connect hive growth Infected 91 122 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_03 "군체 균사 파종자 4" guard connect hive growth Infected 94 122 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_04 "군체 골격 분쇄자 5" guard connect hive growth Brute 97 122 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
-npc growth_05 "군체 갈고리 잠식자 6" guard connect hive growth Crawler 85 125 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_06 "군체 포자 토사체 7" guard connect hive growth Infected 88 125 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_07 "군체 균사 파종자 8" guard connect hive growth Infected 91 125 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_08 "군체 골격 분쇄자 9" guard connect hive growth Brute 94 125 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
-npc growth_09 "군체 갈고리 잠식자 10" guard connect hive growth Crawler 97 125 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_10 "군체 포자 토사체 11" guard connect hive growth Infected 85 128 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_11 "군체 균사 파종자 12" guard connect hive growth Infected 88 128 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_12 "군체 골격 분쇄자 13" guard connect hive growth Brute 91 128 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
-npc growth_13 "군체 갈고리 잠식자 14" guard connect hive growth Crawler 94 128 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_14 "군체 포자 토사체 15" guard connect hive growth Infected 97 128 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_15 "군체 균사 파종자 16" guard connect hive growth Infected 85 131 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_16 "군체 골격 분쇄자 17" guard connect hive growth Brute 88 131 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
-npc growth_17 "군체 갈고리 잠식자 18" guard connect hive growth Crawler 91 131 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_18 "군체 포자 토사체 19" guard connect hive growth Infected 94 131 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc growth_19 "군체 균사 파종자 20" guard connect hive growth Infected 97 131 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
-npc north_sluice_00 "하람 수문촌 대표" leader protect union north_sluice RefugeGear 279.5 58.5 0.72 0.42 0.78 0.36 0.39 0.48 0.7 7 .14 7 3
-npc north_sluice_01 "은재 식량 상인" merchant profit union north_sluice RefugeGear 282.5 60.5 0.6 0.84 0.55 0.36 0.45 0.58 0.68 7 .14 6 3.2
-npc north_sluice_02 "루엔 수레 상인" merchant profit union north_sluice RefugeGear 286.5 60.5 0.67 0.78 0.46 0.44 0.43 0.67 0.61 7 .14 6 3.2
-npc north_sluice_03 "노아 배급 담당" merchant aid union north_sluice RefugeGear 289.5 60.5 0.56 0.53 0.7 0.33 0.47 0.57 0.76 7 .14 6 3.1
-npc north_sluice_04 "미라 피난민 치료사" healer aid union north_sluice RefugeGear 281.5 65.5 0.55 0.32 0.86 0.45 0.55 0.66 0.75 7 .14 5 2.4
-npc north_sluice_05 "세온 수문 지기" guard protect union north_sluice RefugeGear 291.5 58.5 0.77 0.39 0.6 0.53 0.52 0.42 0.64 7 .14 9 2.8
-npc north_sluice_06 "르반 호송 경비" guard protect union north_sluice RefugeGear 293.5 60.5 0.81 0.42 0.54 0.37 0.62 0.52 0.53 7 .14 9 2.8
-npc north_sluice_07 "예림 수문 민병" guard protect union north_sluice RefugeGear 293.5 64.5 0.73 0.33 0.65 0.43 0.5 0.58 0.72 7 .14 8 2.7
-npc north_sluice_08 "도언 묘판 농부" refugee survive union north_sluice RefugeGear 282.5 68.5 0.5 0.46 0.62 0.44 0.47 0.47 0.66 7 .14 5 2.4
-npc north_sluice_09 "유하 종자 관리인" refugee survive union north_sluice RefugeGear 285.5 68.5 0.57 0.42 0.74 0.42 0.56 0.61 0.69 7 .14 5 2.4
-npc north_sluice_10 "라헬 둑 수리공" refugee survive union north_sluice RefugeGear 288.5 68.5 0.65 0.56 0.59 0.51 0.54 0.52 0.63 7 .14 6 2.5
-npc north_sluice_11 "마르 수로 기록관" scholar research union north_sluice RefugeGear 278.5 66.5 0.55 0.5 0.66 0.56 0.42 0.85 0.78 7 .14 5 2.4
-npc drowned_archive_00 "이레네 기록원장" leader research research drowned_archive ResearchGear 267.5 133.5 0.64 0.51 0.72 0.54 0.63 0.88 0.67 7 .22 6 2.6
-npc drowned_archive_01 "유진 약재 중개상" merchant profit research drowned_archive ResearchGear 270.5 135.5 0.58 0.78 0.61 0.47 0.52 0.65 0.66 7 .22 6 3.1
-npc drowned_archive_02 "레인 기록 운송상" merchant profit research drowned_archive ResearchGear 274.5 135.5 0.69 0.74 0.54 0.5 0.52 0.62 0.71 7 .22 6 3.2
-npc drowned_archive_03 "라온 물자 관리인" merchant survive research drowned_archive ResearchGear 277.5 135.5 0.58 0.7 0.69 0.56 0.55 0.6 0.63 7 .22 6 3
-npc drowned_archive_04 "사라 임상 치료사" healer aid research drowned_archive ResearchGear 269.5 140.5 0.63 0.3 0.91 0.41 0.64 0.74 0.79 7 .22 5 2.5
-npc drowned_archive_05 "다온 침수문 경비" guard protect research drowned_archive ResearchGear 279.5 133.5 0.79 0.36 0.58 0.57 0.63 0.48 0.58 7 .22 9 2.8
-npc drowned_archive_06 "엘리 조사대 호위" guard protect research drowned_archive ResearchGear 281.5 135.5 0.8 0.44 0.65 0.45 0.55 0.59 0.66 7 .22 9 2.8
-npc drowned_archive_07 "밀로 수로 경비" guard protect research drowned_archive ResearchGear 281.5 139.5 0.75 0.4 0.61 0.49 0.59 0.56 0.61 7 .22 8 2.7
-npc drowned_archive_08 "세라 성혈 기록관" scholar research research drowned_archive ResearchGear 270.5 143.5 0.52 0.41 0.77 0.57 0.62 0.9 0.78 7 .22 5 2.4
-npc drowned_archive_09 "하진 약품 배합사" scholar research research drowned_archive ResearchGear 273.5 143.5 0.55 0.49 0.7 0.52 0.66 0.81 0.7 7 .22 5 2.4
-npc drowned_archive_10 "아렌 문서 복원사" scholar research research drowned_archive ResearchGear 276.5 143.5 0.49 0.47 0.69 0.59 0.56 0.91 0.81 7 .22 5 2.4
-npc drowned_archive_11 "리안 접안 노동자" refugee survive research drowned_archive ResearchGear 266.5 141.5 0.59 0.52 0.67 0.48 0.6 0.59 0.72 7 .22 6 2.6
+npc refuge_00 "피난촌 보급 상인 1" merchant profit purge refuge Pilgrim 165.61 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_01 "피난촌 보급 상인 2" merchant profit purge refuge Pilgrim 169.82 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_02 "피난촌 보급 상인 3" merchant profit purge refuge Pilgrim 174.02 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_03 "피난촌 전령 4" merchant connect purge refuge Pilgrim 178.23 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc refuge_04 "피난촌 전령 5" merchant connect purge refuge Pilgrim 182.43 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc refuge_05 "피난촌 의무관 6" healer aid purge refuge Pilgrim 165.61 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_06 "피난촌 의무관 7" healer aid purge refuge Pilgrim 169.82 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_07 "피난촌 기록관 8" scholar survive purge refuge Pilgrim 174.02 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_08 "피난촌 기록관 9" scholar survive purge refuge Pilgrim 178.23 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_09 "피난촌 주민 10" refugee survive purge refuge Pilgrim 182.43 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_10 "피난촌 주민 11" refugee survive purge refuge Pilgrim 165.61 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_11 "피난촌 주민 12" refugee survive purge refuge Pilgrim 169.82 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_12 "피난촌 주민 13" refugee survive purge refuge Pilgrim 174.02 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_13 "피난촌 주민 14" refugee survive purge refuge Pilgrim 178.23 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc refuge_14 "피난촌 정화 기사 15" guard purify purge refuge Pilgrim 182.43 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc refuge_15 "피난촌 정화 기사 16" guard purify purge refuge Pilgrim 165.61 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc refuge_16 "피난촌 정화 기사 17" guard purify purge refuge Pilgrim 169.82 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc refuge_17 "피난촌 정화 기사 18" guard purify purge refuge Pilgrim 174.02 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc refuge_18 "피난촌 정화 기사 19" guard purify purge refuge Pilgrim 178.23 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc refuge_19 "피난촌 정화 기사 20" guard purify purge refuge Pilgrim 182.43 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc pilgrimage_00 "보급촌 보급 상인 1" merchant profit purge pilgrimage Pilgrim 474.99 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_01 "보급촌 보급 상인 2" merchant profit purge pilgrimage Pilgrim 479.19 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_02 "보급촌 보급 상인 3" merchant profit purge pilgrimage Pilgrim 483.4 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_03 "보급촌 전령 4" merchant connect purge pilgrimage Pilgrim 487.6 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc pilgrimage_04 "보급촌 전령 5" merchant connect purge pilgrimage Pilgrim 491.81 468.12 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc pilgrimage_05 "보급촌 의무관 6" healer aid purge pilgrimage Pilgrim 474.99 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_06 "보급촌 의무관 7" healer aid purge pilgrimage Pilgrim 479.19 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_07 "보급촌 기록관 8" scholar survive purge pilgrimage Pilgrim 483.4 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_08 "보급촌 기록관 9" scholar survive purge pilgrimage Pilgrim 487.6 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_09 "보급촌 주민 10" refugee survive purge pilgrimage Pilgrim 491.81 472.33 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_10 "보급촌 주민 11" refugee survive purge pilgrimage Pilgrim 474.99 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_11 "보급촌 주민 12" refugee survive purge pilgrimage Pilgrim 479.19 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_12 "보급촌 주민 13" refugee survive purge pilgrimage Pilgrim 483.4 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_13 "보급촌 주민 14" refugee survive purge pilgrimage Pilgrim 487.6 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc pilgrimage_14 "보급촌 정화 기사 15" guard purify purge pilgrimage Pilgrim 491.81 476.53 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc pilgrimage_15 "보급촌 정화 기사 16" guard purify purge pilgrimage Pilgrim 474.99 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc pilgrimage_16 "보급촌 정화 기사 17" guard purify purge pilgrimage Pilgrim 479.19 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc pilgrimage_17 "보급촌 정화 기사 18" guard purify purge pilgrimage Pilgrim 483.4 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc pilgrimage_18 "보급촌 정화 기사 19" guard purify purge pilgrimage Pilgrim 487.6 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc pilgrimage_19 "보급촌 정화 기사 20" guard purify purge pilgrimage Pilgrim 491.81 480.74 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc graves_00 "요새 기사단장 1" leader survive purge graves Pilgrim 474.99 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_01 "요새 보급 상인 2" merchant profit purge graves Pilgrim 479.19 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_02 "요새 보급 상인 3" merchant profit purge graves Pilgrim 483.4 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_03 "요새 전령 4" merchant connect purge graves Pilgrim 487.6 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc graves_04 "요새 전령 5" merchant connect purge graves Pilgrim 491.81 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc graves_05 "요새 의무관 6" healer aid purge graves Pilgrim 474.99 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_06 "요새 의무관 7" healer aid purge graves Pilgrim 479.19 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_07 "요새 기록관 8" scholar survive purge graves Pilgrim 483.4 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_08 "요새 기록관 9" scholar survive purge graves Pilgrim 487.6 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_09 "요새 주민 10" refugee survive purge graves Pilgrim 491.81 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_10 "요새 주민 11" refugee survive purge graves Pilgrim 474.99 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_11 "요새 주민 12" refugee survive purge graves Pilgrim 479.19 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_12 "요새 주민 13" refugee survive purge graves Pilgrim 483.4 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_13 "요새 주민 14" refugee survive purge graves Pilgrim 487.6 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc graves_14 "요새 정화 기사 15" guard purify purge graves Pilgrim 491.81 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc graves_15 "요새 정화 기사 16" guard purify purge graves Pilgrim 474.99 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc graves_16 "요새 정화 기사 17" guard purify purge graves Pilgrim 479.19 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc graves_17 "요새 정화 기사 18" guard purify purge graves Pilgrim 483.4 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc graves_18 "요새 정화 기사 19" guard purify purge graves Pilgrim 487.6 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc graves_19 "요새 정화 기사 20" guard purify purge graves Pilgrim 491.81 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc cathedral_00 "수도원 보급 상인 1" merchant profit purge cathedral Pilgrim 233.29 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_01 "수도원 보급 상인 2" merchant profit purge cathedral Pilgrim 237.49 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_02 "수도원 보급 상인 3" merchant profit purge cathedral Pilgrim 241.7 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_03 "수도원 전령 4" merchant connect purge cathedral Pilgrim 245.9 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc cathedral_04 "수도원 전령 5" merchant connect purge cathedral Pilgrim 250.11 236.09 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 3.5
+npc cathedral_05 "수도원 의무관 6" healer aid purge cathedral Pilgrim 233.29 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_06 "수도원 의무관 7" healer aid purge cathedral Pilgrim 237.49 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_07 "수도원 기록관 8" scholar survive purge cathedral Pilgrim 241.7 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_08 "수도원 기록관 9" scholar survive purge cathedral Pilgrim 245.9 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_09 "수도원 주민 10" refugee survive purge cathedral Pilgrim 250.11 240.3 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_10 "수도원 주민 11" refugee survive purge cathedral Pilgrim 233.29 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_11 "수도원 주민 12" refugee survive purge cathedral Pilgrim 237.49 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_12 "수도원 주민 13" refugee survive purge cathedral Pilgrim 241.7 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_13 "수도원 주민 14" refugee survive purge cathedral Pilgrim 245.9 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 7 2.3
+npc cathedral_14 "수도원 정화 기사 15" guard purify purge cathedral Pilgrim 250.11 244.5 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc cathedral_15 "수도원 정화 기사 16" guard purify purge cathedral Pilgrim 233.29 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc cathedral_16 "수도원 정화 기사 17" guard purify purge cathedral Pilgrim 237.49 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc cathedral_17 "수도원 정화 기사 18" guard purify purge cathedral Pilgrim 241.7 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc cathedral_18 "수도원 정화 기사 19" guard purify purge cathedral Pilgrim 245.9 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc cathedral_19 "수도원 정화 기사 20" guard purify purge cathedral Pilgrim 250.11 248.71 .8 .35 .65 .2 .75 .6 .6 8 0.1 12 2.3
+npc growth_00 "군체 골격 분쇄자 1" leader connect hive growth Brute 707.02 468.12 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
+npc growth_01 "군체 갈고리 잠식자 2" guard connect hive growth Crawler 711.22 468.12 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_02 "군체 포자 토사체 3" guard connect hive growth Infected 715.43 468.12 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_03 "군체 균사 파종자 4" guard connect hive growth Infected 719.64 468.12 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_04 "군체 골격 분쇄자 5" guard connect hive growth Brute 723.84 468.12 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
+npc growth_05 "군체 갈고리 잠식자 6" guard connect hive growth Crawler 707.02 472.33 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_06 "군체 포자 토사체 7" guard connect hive growth Infected 711.22 472.33 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_07 "군체 균사 파종자 8" guard connect hive growth Infected 715.43 472.33 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_08 "군체 골격 분쇄자 9" guard connect hive growth Brute 719.64 472.33 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
+npc growth_09 "군체 갈고리 잠식자 10" guard connect hive growth Crawler 723.84 472.33 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_10 "군체 포자 토사체 11" guard connect hive growth Infected 707.02 476.53 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_11 "군체 균사 파종자 12" guard connect hive growth Infected 711.22 476.53 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_12 "군체 골격 분쇄자 13" guard connect hive growth Brute 715.43 476.53 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
+npc growth_13 "군체 갈고리 잠식자 14" guard connect hive growth Crawler 719.64 476.53 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_14 "군체 포자 토사체 15" guard connect hive growth Infected 723.84 476.53 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_15 "군체 균사 파종자 16" guard connect hive growth Infected 707.02 480.74 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_16 "군체 골격 분쇄자 17" guard connect hive growth Brute 711.22 480.74 .9 .05 .05 .65 .95 .2 .1 8 1 12 1.5
+npc growth_17 "군체 갈고리 잠식자 18" guard connect hive growth Crawler 715.43 480.74 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_18 "군체 포자 토사체 19" guard connect hive growth Infected 719.64 480.74 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc growth_19 "군체 균사 파종자 20" guard connect hive growth Infected 723.84 480.74 .9 .05 .05 .65 .95 .2 .1 8 1 12 2.3
+npc north_sluice_00 "하람 수문촌 대표" leader protect union north_sluice RefugeGear 475.68 91.77 0.72 0.42 0.78 0.36 0.39 0.48 0.7 7 .14 7 3
+npc north_sluice_01 "은재 식량 상인" merchant profit union north_sluice RefugeGear 479.9 94.58 0.6 0.84 0.55 0.36 0.45 0.58 0.68 7 .14 6 3.2
+npc north_sluice_02 "루엔 수레 상인" merchant profit union north_sluice RefugeGear 485.51 94.58 0.67 0.78 0.46 0.44 0.43 0.67 0.61 7 .14 6 3.2
+npc north_sluice_03 "노아 배급 담당" merchant aid union north_sluice RefugeGear 489.7 94.58 0.56 0.53 0.7 0.33 0.47 0.57 0.76 7 .14 6 3.1
+npc north_sluice_04 "미라 피난민 치료사" healer aid union north_sluice RefugeGear 478.5 101.59 0.55 0.32 0.86 0.45 0.55 0.66 0.75 7 .14 5 2.4
+npc north_sluice_05 "세온 수문 지기" guard protect union north_sluice RefugeGear 492.52 91.77 0.77 0.39 0.6 0.53 0.52 0.42 0.64 7 .14 9 2.8
+npc north_sluice_06 "르반 호송 경비" guard protect union north_sluice RefugeGear 495.32 94.58 0.81 0.42 0.54 0.37 0.62 0.52 0.53 7 .14 9 2.8
+npc north_sluice_07 "예림 수문 민병" guard protect union north_sluice RefugeGear 495.32 100.18 0.73 0.33 0.65 0.43 0.5 0.58 0.72 7 .14 8 2.7
+npc north_sluice_08 "도언 묘판 농부" refugee survive union north_sluice RefugeGear 479.9 105.79 0.5 0.46 0.62 0.44 0.47 0.47 0.66 7 .14 5 2.4
+npc north_sluice_09 "유하 종자 관리인" refugee survive union north_sluice RefugeGear 484.1 105.79 0.57 0.42 0.74 0.42 0.56 0.61 0.69 7 .14 5 2.4
+npc north_sluice_10 "라헬 둑 수리공" refugee survive union north_sluice RefugeGear 488.3 105.79 0.65 0.56 0.59 0.51 0.54 0.52 0.63 7 .14 6 2.5
+npc north_sluice_11 "마르 수로 기록관" scholar research union north_sluice RefugeGear 474.28 102.99 0.55 0.5 0.66 0.56 0.42 0.85 0.78 7 .14 5 2.4
+npc drowned_archive_00 "이레네 기록원장" leader research research drowned_archive ResearchGear 253.32 91.77 0.64 0.51 0.72 0.54 0.63 0.88 0.67 7 .22 6 2.6
+npc drowned_archive_01 "유진 약재 중개상" merchant profit research drowned_archive ResearchGear 257.54 94.58 0.58 0.78 0.61 0.47 0.52 0.65 0.66 7 .22 6 3.1
+npc drowned_archive_02 "레인 기록 운송상" merchant profit research drowned_archive ResearchGear 263.14 94.58 0.69 0.74 0.54 0.5 0.52 0.62 0.71 7 .22 6 3.2
+npc drowned_archive_03 "라온 물자 관리인" merchant survive research drowned_archive ResearchGear 267.34 94.58 0.58 0.7 0.69 0.56 0.55 0.6 0.63 7 .22 6 3
+npc drowned_archive_04 "사라 임상 치료사" healer aid research drowned_archive ResearchGear 256.13 101.59 0.63 0.3 0.91 0.41 0.64 0.74 0.79 7 .22 5 2.5
+npc drowned_archive_05 "다온 침수문 경비" guard protect research drowned_archive ResearchGear 270.15 91.77 0.79 0.36 0.58 0.57 0.63 0.48 0.58 7 .22 9 2.8
+npc drowned_archive_06 "엘리 조사대 호위" guard protect research drowned_archive ResearchGear 272.95 94.58 0.8 0.44 0.65 0.45 0.55 0.59 0.66 7 .22 9 2.8
+npc drowned_archive_07 "밀로 수로 경비" guard protect research drowned_archive ResearchGear 272.95 100.18 0.75 0.4 0.61 0.49 0.59 0.56 0.61 7 .22 8 2.7
+npc drowned_archive_08 "세라 성혈 기록관" scholar research research drowned_archive ResearchGear 257.54 105.79 0.52 0.41 0.77 0.57 0.62 0.9 0.78 7 .22 5 2.4
+npc drowned_archive_09 "하진 약품 배합사" scholar research research drowned_archive ResearchGear 261.74 105.79 0.55 0.49 0.7 0.52 0.66 0.81 0.7 7 .22 5 2.4
+npc drowned_archive_10 "아렌 문서 복원사" scholar research research drowned_archive ResearchGear 265.94 105.79 0.49 0.47 0.69 0.59 0.56 0.91 0.81 7 .22 5 2.4
+npc drowned_archive_11 "리안 접안 노동자" refugee survive research drowned_archive ResearchGear 251.92 102.99 0.59 0.52 0.67 0.48 0.6 0.59 0.72 7 .22 6 2.6
 diplomacy purge union 24
 diplomacy purge research 12
 diplomacy hive union -70
@@ -166,22 +166,86 @@ conflict Simulation/level1_east_wide.conflict
 
 # Greater eastern frontier
 territory salt_crossing union .61 .34 .12 .24 .22
-npc salt_crossing_00 "가현 소금상" merchant profit union salt_crossing RefugeGear 468.5 244.5 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
-npc salt_crossing_01 "라트 길목 경비" guard protect union salt_crossing RefugeGear 474.5 243.5 .79 .36 .59 .55 .58 .42 .61 7 .12 9 2.8
-npc salt_crossing_02 "미엘 둑 치료사" healer aid union salt_crossing RefugeGear 466.5 247.5 .58 .32 .86 .43 .59 .69 .78 7 .12 5 2.6
-npc salt_crossing_03 "타린 건조장 수레상" merchant survive union salt_crossing RefugeGear 472.5 250.5 .56 .75 .69 .54 .56 .81 .73 7 .12 5 3
+npc salt_crossing_00 "가현 소금상" merchant profit union salt_crossing RefugeGear 839.02 473.02 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_01 "라트 길목 경비" guard protect union salt_crossing RefugeGear 847.42 471.62 .79 .36 .59 .55 .58 .42 .61 7 .12 9 2.8
+npc salt_crossing_02 "미엘 둑 치료사" healer aid union salt_crossing RefugeGear 836.2 477.23 .58 .32 .86 .43 .59 .69 .78 7 .12 5 2.6
+npc salt_crossing_03 "타린 건조장 수레상" merchant survive union salt_crossing RefugeGear 844.61 481.45 .56 .75 .69 .54 .56 .81 .73 7 .12 5 3
 territory glass_marsh research .61 .34 .21 .24 .22
-npc glass_marsh_00 "유렌 약재 중개인" merchant profit research glass_marsh ResearchGear 678.5 389.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
-npc glass_marsh_01 "호안 습지 순찰병" guard protect research glass_marsh ResearchGear 684.5 388.5 .79 .36 .59 .55 .58 .42 .61 7 .21 9 2.8
-npc glass_marsh_02 "여운 검역 의사" healer aid research glass_marsh ResearchGear 676.5 392.5 .58 .32 .86 .43 .59 .69 .78 7 .21 5 2.6
-npc glass_marsh_03 "세린 침전물 기록관" scholar research research glass_marsh ResearchGear 682.5 395.5 .56 .47 .69 .54 .56 .81 .73 7 .21 5 2.5
+npc glass_marsh_00 "유렌 약재 중개인" merchant profit research glass_marsh ResearchGear 839.02 241 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_01 "호안 습지 순찰병" guard protect research glass_marsh ResearchGear 847.42 239.59 .79 .36 .59 .55 .58 .42 .61 7 .21 9 2.8
+npc glass_marsh_02 "여운 검역 의사" healer aid research glass_marsh ResearchGear 836.2 245.2 .58 .32 .86 .43 .59 .69 .78 7 .21 5 2.6
+npc glass_marsh_03 "세린 침전물 기록관" scholar research research glass_marsh ResearchGear 844.61 249.41 .56 .47 .69 .54 .56 .81 .73 7 .21 5 2.5
 territory black_bridge union .61 .34 .12 .24 .22
-npc black_bridge_00 "라미 흑교 수레상" merchant profit union black_bridge RefugeGear 913.5 524.5 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
-npc black_bridge_01 "하진 교량 보초" guard protect union black_bridge RefugeGear 919.5 523.5 .79 .36 .59 .55 .58 .42 .61 7 .12 9 2.8
-npc black_bridge_02 "아로 야전 치료사" healer aid union black_bridge RefugeGear 911.5 527.5 .58 .32 .86 .43 .59 .69 .78 7 .12 5 2.6
-npc black_bridge_03 "누하 피난 숙소 관리인" refugee survive union black_bridge RefugeGear 917.5 530.5 .56 .47 .69 .54 .56 .81 .73 7 .12 5 2.5
+npc black_bridge_00 "라미 흑교 수레상" merchant profit union black_bridge RefugeGear 481.29 879.08 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_01 "하진 교량 보초" guard protect union black_bridge RefugeGear 489.7 877.69 .79 .36 .59 .55 .58 .42 .61 7 .12 9 2.8
+npc black_bridge_02 "아로 야전 치료사" healer aid union black_bridge RefugeGear 478.5 883.28 .58 .32 .86 .43 .59 .69 .78 7 .12 5 2.6
+npc black_bridge_03 "누하 피난 숙소 관리인" refugee survive union black_bridge RefugeGear 486.9 887.5 .56 .47 .69 .54 .56 .81 .73 7 .12 5 2.5
 territory hush_observatory research .61 .34 .21 .24 .22
-npc hush_observatory_00 "이든 보급 중개인" merchant profit research hush_observatory ResearchGear 1133.5 681.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
-npc hush_observatory_01 "나율 관측소 경비" guard protect research hush_observatory ResearchGear 1139.5 680.5 .79 .36 .59 .55 .58 .42 .61 7 .21 9 2.8
-npc hush_observatory_02 "비아 성혈 치료사" healer aid research hush_observatory ResearchGear 1131.5 684.5 .58 .32 .86 .43 .59 .69 .78 7 .21 5 2.6
-npc hush_observatory_03 "아델 밤하늘 기록관" scholar research research hush_observatory ResearchGear 1137.5 687.5 .56 .47 .69 .54 .56 .81 .73 7 .21 5 2.5
+npc hush_observatory_00 "이든 보급 중개인" merchant profit research hush_observatory ResearchGear 152.58 879.08 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_01 "나율 관측소 경비" guard protect research hush_observatory ResearchGear 161 877.69 .79 .36 .59 .55 .58 .42 .61 7 .21 9 2.8
+npc hush_observatory_02 "비아 성혈 치료사" healer aid research hush_observatory ResearchGear 149.79 883.28 .58 .32 .86 .43 .59 .69 .78 7 .21 5 2.6
+npc hush_observatory_03 "아델 밤하늘 기록관" scholar research research hush_observatory ResearchGear 158.19 887.5 .56 .47 .69 .54 .56 .81 .73 7 .21 5 2.5
+npc salt_crossing_04 "소금길 초계병 5" guard protect union salt_crossing RefugeGear 849.81 462.13 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_05 "소금길 보급상 6" merchant profit union salt_crossing RefugeGear 826.61 467.93 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_06 "소금길 의무관 7" healer aid union salt_crossing RefugeGear 832.41 467.93 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_07 "소금길 기록관 8" scholar research union salt_crossing RefugeGear 838.21 467.93 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_08 "소금길 생산 주민 9" refugee survive union salt_crossing RefugeGear 844.01 467.93 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_09 "소금길 초계병 10" guard protect union salt_crossing RefugeGear 849.81 467.93 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_10 "소금길 보급상 11" merchant profit union salt_crossing RefugeGear 826.61 473.73 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_11 "소금길 의무관 12" healer aid union salt_crossing RefugeGear 832.41 473.73 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_12 "소금길 기록관 13" scholar research union salt_crossing RefugeGear 838.21 473.73 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_13 "소금길 생산 주민 14" refugee survive union salt_crossing RefugeGear 844.01 473.73 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_14 "소금길 초계병 15" guard protect union salt_crossing RefugeGear 849.81 473.73 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_15 "소금길 보급상 16" merchant profit union salt_crossing RefugeGear 826.61 479.53 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_16 "소금길 의무관 17" healer aid union salt_crossing RefugeGear 832.41 479.53 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_17 "소금길 기록관 18" scholar research union salt_crossing RefugeGear 838.21 479.53 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_18 "소금길 생산 주민 19" refugee survive union salt_crossing RefugeGear 844.01 479.53 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc salt_crossing_19 "소금길 초계병 20" guard protect union salt_crossing RefugeGear 849.81 479.53 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc glass_marsh_04 "유리습지 초계병 5" guard protect research glass_marsh ResearchGear 849.81 230.1 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_05 "유리습지 보급상 6" merchant profit research glass_marsh ResearchGear 826.61 235.9 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_06 "유리습지 의무관 7" healer aid research glass_marsh ResearchGear 832.41 235.9 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_07 "유리습지 기록관 8" scholar research research glass_marsh ResearchGear 838.21 235.9 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_08 "유리습지 생산 주민 9" refugee survive research glass_marsh ResearchGear 844.01 235.9 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_09 "유리습지 초계병 10" guard protect research glass_marsh ResearchGear 849.81 235.9 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_10 "유리습지 보급상 11" merchant profit research glass_marsh ResearchGear 826.61 241.7 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_11 "유리습지 의무관 12" healer aid research glass_marsh ResearchGear 832.41 241.7 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_12 "유리습지 기록관 13" scholar research research glass_marsh ResearchGear 838.21 241.7 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_13 "유리습지 생산 주민 14" refugee survive research glass_marsh ResearchGear 844.01 241.7 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_14 "유리습지 초계병 15" guard protect research glass_marsh ResearchGear 849.81 241.7 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_15 "유리습지 보급상 16" merchant profit research glass_marsh ResearchGear 826.61 247.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_16 "유리습지 의무관 17" healer aid research glass_marsh ResearchGear 832.41 247.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_17 "유리습지 기록관 18" scholar research research glass_marsh ResearchGear 838.21 247.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_18 "유리습지 생산 주민 19" refugee survive research glass_marsh ResearchGear 844.01 247.5 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc glass_marsh_19 "유리습지 초계병 20" guard protect research glass_marsh ResearchGear 849.81 247.5 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc black_bridge_04 "흑교 초계병 5" guard protect union black_bridge RefugeGear 492.1 868.18 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_05 "흑교 보급상 6" merchant profit union black_bridge RefugeGear 468.9 873.98 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_06 "흑교 의무관 7" healer aid union black_bridge RefugeGear 474.7 873.98 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_07 "흑교 기록관 8" scholar research union black_bridge RefugeGear 480.5 873.98 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_08 "흑교 생산 주민 9" refugee survive union black_bridge RefugeGear 486.3 873.98 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_09 "흑교 초계병 10" guard protect union black_bridge RefugeGear 492.1 873.98 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_10 "흑교 보급상 11" merchant profit union black_bridge RefugeGear 468.9 879.79 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_11 "흑교 의무관 12" healer aid union black_bridge RefugeGear 474.7 879.79 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_12 "흑교 기록관 13" scholar research union black_bridge RefugeGear 480.5 879.79 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_13 "흑교 생산 주민 14" refugee survive union black_bridge RefugeGear 486.3 879.79 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_14 "흑교 초계병 15" guard protect union black_bridge RefugeGear 492.1 879.79 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_15 "흑교 보급상 16" merchant profit union black_bridge RefugeGear 468.9 885.59 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_16 "흑교 의무관 17" healer aid union black_bridge RefugeGear 474.7 885.59 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_17 "흑교 기록관 18" scholar research union black_bridge RefugeGear 480.5 885.59 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_18 "흑교 생산 주민 19" refugee survive union black_bridge RefugeGear 486.3 885.59 .58 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc black_bridge_19 "흑교 초계병 20" guard protect union black_bridge RefugeGear 492.1 885.59 .76 .79 .56 .4 .48 .68 .64 7 .12 6 3.2
+npc hush_observatory_04 "침묵 초계병 5" guard protect research hush_observatory ResearchGear 163.39 868.18 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_05 "침묵 보급상 6" merchant profit research hush_observatory ResearchGear 140.19 873.98 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_06 "침묵 의무관 7" healer aid research hush_observatory ResearchGear 145.99 873.98 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_07 "침묵 기록관 8" scholar research research hush_observatory ResearchGear 151.79 873.98 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_08 "침묵 생산 주민 9" refugee survive research hush_observatory ResearchGear 157.59 873.98 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_09 "침묵 초계병 10" guard protect research hush_observatory ResearchGear 163.39 873.98 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_10 "침묵 보급상 11" merchant profit research hush_observatory ResearchGear 140.19 879.79 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_11 "침묵 의무관 12" healer aid research hush_observatory ResearchGear 145.99 879.79 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_12 "침묵 기록관 13" scholar research research hush_observatory ResearchGear 151.79 879.79 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_13 "침묵 생산 주민 14" refugee survive research hush_observatory ResearchGear 157.59 879.79 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_14 "침묵 초계병 15" guard protect research hush_observatory ResearchGear 163.39 879.79 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_15 "침묵 보급상 16" merchant profit research hush_observatory ResearchGear 140.19 885.59 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_16 "침묵 의무관 17" healer aid research hush_observatory ResearchGear 145.99 885.59 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_17 "침묵 기록관 18" scholar research research hush_observatory ResearchGear 151.79 885.59 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_18 "침묵 생산 주민 19" refugee survive research hush_observatory ResearchGear 157.59 885.59 .58 .79 .56 .4 .48 .68 .64 7 .21 6 3.2
+npc hush_observatory_19 "침묵 초계병 20" guard protect research hush_observatory ResearchGear 163.39 885.59 .76 .79 .56 .4 .48 .68 .64 7 .21 6 3.2

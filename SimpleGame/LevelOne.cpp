@@ -385,7 +385,11 @@ void LevelOne::Key(unsigned char key, bool down)
     }
     if (key == 27)
     {
-        if (statPanel)
+        if (skillTreeShown)
+        {
+            skillTreeShown = false;
+        }
+        else if (statPanel)
         {
             statPanel = false;
         }
@@ -422,6 +426,13 @@ void LevelOne::Key(unsigned char key, bool down)
         }
         return;
     }
+    if (key == 't')
+    {
+        skillTreeShown = !skillTreeShown;
+        Notify(skillTreeShown ? "기술 트리 · [ ] 단계 이동 · 1~6 배우기 · T 닫기"
+                              : "기술 시전 · 1~6 사용 · [ ] 페이지 이동");
+        return;
+    }
     if (key == '[' || key == ']')
     {
         skillPage = (skillPage + (key == ']' ? 1 : skillPageCount - 1)) % skillPageCount;
@@ -429,7 +440,15 @@ void LevelOne::Key(unsigned char key, bool down)
     }
     if (key >= '1' && key < '1' + LevelData::PlayerSkillsPerPage)
     {
-        TryPlayerSkill(skillPage * LevelData::PlayerSkillsPerPage + key - '1');
+        const int slot = skillPage * LevelData::PlayerSkillsPerPage + key - '1';
+        if (skillTreeShown)
+        {
+            LearnPlayerSkill(slot);
+        }
+        else
+        {
+            TryPlayerSkill(slot);
+        }
         return;
     }
     if (key == 'e')
@@ -512,7 +531,8 @@ void LevelOne::Kill(Enemy& enemy, bool playerCredit)
     SpawnNumber(enemy.x, enemy.y, 1.6f, "+" + std::to_string(reward) + " 경험치", true);
     if (levels > 0)
     {
-        Notify("레벨 " + std::to_string(stats.level) + " 달성! [Tab]에서 능력치를 배분하세요.");
+        Notify("레벨 " + std::to_string(stats.level) + " 달성! [T] 기술 포인트 +" +
+               std::to_string(levels * 3) + " · [Tab] 능력치 배분");
     }
 }
 

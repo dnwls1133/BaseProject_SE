@@ -3,69 +3,69 @@ version 1
 rules 12 18 9 90
 # hunger fatigue personal-food service-range retry-minutes avoid-minutes goal-minutes handoff-seconds
 planning 35 75 3 12 12 120 900 90
-place refuge_rest "기사단 피난 마을 공동 숙소" rest Bedroll refuge 50.62 60.88 12 0
-place refuge_warehouse "기사단 피난 마을 배급 창고" warehouse Cart refuge 57.38 60.88 4 0
-place refuge_clinic "기사단 피난 마을 진료소" clinic MedicalCot refuge 51.38 64.62 4 8
-place refuge_farm "기사단 피난 마을 생존 작물밭" farm FieldBed refuge 58.88 66.88 8 0
-place refuge_market "기사단 피난 마을 교역 마당" market NoticeBoard refuge 54.38 64.62 8 0
-place refuge_watch "기사단 피난 마을 경계 초소" watch Fence refuge 59.62 57.88 8 0
-place refuge_archive "기사단 피난 마을 기록 작업대" archive WorkTable refuge 49.12 66.12 4 0
-place pilgrimage_rest "국경 교역로 공동 숙소" rest Bedroll pilgrimage 124.62 60.88 12 0
-place pilgrimage_warehouse "국경 교역로 배급 창고" warehouse Cart pilgrimage 131.38 60.88 4 0
-place pilgrimage_clinic "국경 교역로 진료소" clinic MedicalCot pilgrimage 125.38 64.62 4 8
-place pilgrimage_farm "국경 교역로 생존 작물밭" farm FieldBed pilgrimage 132.88 66.88 8 0
-place pilgrimage_market "국경 교역로 교역 마당" market NoticeBoard pilgrimage 128.38 64.62 8 0
-place pilgrimage_watch "국경 교역로 경계 초소" watch Fence pilgrimage 133.62 57.88 8 0
-place pilgrimage_archive "국경 교역로 기록 작업대" archive WorkTable pilgrimage 123.12 66.12 4 0
-place graves_rest "정화 기사단 전초 공동 숙소" rest Bedroll graves 198.62 60.88 12 0
-place graves_warehouse "정화 기사단 전초 배급 창고" warehouse Cart graves 205.38 60.88 4 0
-place graves_clinic "정화 기사단 전초 진료소" clinic MedicalCot graves 199.38 64.62 4 8
-place graves_farm "정화 기사단 전초 생존 작물밭" farm FieldBed graves 206.88 66.88 8 0
-place graves_market "정화 기사단 전초 교역 마당" market NoticeBoard graves 202.38 64.62 8 0
-place graves_watch "정화 기사단 전초 경계 초소" watch Fence graves 207.62 57.88 8 0
-place graves_archive "정화 기사단 전초 자재 가공대" archive WorkTable graves 197.12 66.12 4 0
-place marsh_rest "융합된 육벽" rest Roots marsh 87.62 90.88 12 0
-place marsh_warehouse "감염 저장낭" warehouse Roots marsh 94.38 90.88 4 0
-place marsh_clinic "재생 포낭" clinic FungalColony marsh 88.38 94.62 4 8
-place marsh_farm "균사 번식지" farm FungalColony marsh 95.88 96.88 8 0
-place marsh_market "군체 결절" market FungalColony marsh 91.38 94.62 8 0
-place marsh_watch "촉수 경계지" watch Roots marsh 96.62 87.88 8 0
-place marsh_archive "기억 포낭" archive FungalColony marsh 86.12 96.12 4 0
-place cathedral_rest "성도 외곽 수도원 공동 숙소" rest Bedroll cathedral 161.62 124.88 12 0
-place cathedral_warehouse "성도 외곽 수도원 배급 창고" warehouse Cart cathedral 168.38 124.88 4 0
-place cathedral_clinic "성도 외곽 수도원 진료소" clinic MedicalCot cathedral 162.38 128.62 4 8
-place cathedral_farm "성도 외곽 수도원 생존 작물밭" farm FieldBed cathedral 169.88 130.88 8 0
-place cathedral_market "성도 외곽 수도원 교역 마당" market NoticeBoard cathedral 165.38 128.62 8 0
-place cathedral_watch "성도 외곽 수도원 경계 초소" watch Fence cathedral 170.62 121.88 8 0
-place cathedral_archive "성도 외곽 수도원 기록 작업대" archive WorkTable cathedral 160.12 130.12 4 0
-place growth_rest "융합된 육벽" rest Roots growth 87.62 124.88 12 0
-place growth_warehouse "감염 저장낭" warehouse Roots growth 94.38 124.88 4 0
-place growth_clinic "재생 포낭" clinic FungalColony growth 88.38 128.62 4 8
-place growth_farm "균사 번식지" farm FungalColony growth 95.88 130.88 8 0
-place growth_market "군체 결절" market FungalColony growth 91.38 128.62 8 0
-place growth_watch "촉수 경계지" watch Roots growth 96.62 121.88 8 0
-place growth_archive "기억 포낭" archive FungalColony growth 86.12 130.12 4 0
-place burial_rest "융합된 육벽" rest Roots burial 42.62 172.88 12 0
-place burial_warehouse "감염 저장낭" warehouse Roots burial 49.38 172.88 4 0
-place burial_clinic "재생 포낭" clinic FungalColony burial 43.38 176.62 4 8
-place burial_farm "균사 번식지" farm FungalColony burial 50.88 178.88 8 0
-place burial_market "군체 결절" market FungalColony burial 46.38 176.62 8 0
-place burial_watch "촉수 경계지" watch Roots burial 51.62 169.88 8 0
-place burial_archive "기억 포낭" archive FungalColony burial 41.12 178.12 4 0
-place redfield_rest "융합된 육벽" rest Roots redfield 138.62 190.88 12 0
-place redfield_warehouse "감염 저장낭" warehouse Roots redfield 145.38 190.88 4 0
-place redfield_clinic "재생 포낭" clinic FungalColony redfield 139.38 194.62 4 8
-place redfield_farm "균사 번식지" farm FungalColony redfield 146.88 196.88 8 0
-place redfield_market "군체 결절" market FungalColony redfield 142.38 194.62 8 0
-place redfield_watch "촉수 경계지" watch Roots redfield 147.62 187.88 8 0
-place redfield_archive "기억 포낭" archive FungalColony redfield 137.12 196.12 4 0
-place shallows_rest "융합된 육벽" rest Roots shallows 207.62 169.88 12 0
-place shallows_warehouse "감염 저장낭" warehouse Roots shallows 214.38 169.88 4 0
-place shallows_clinic "재생 포낭" clinic FungalColony shallows 208.38 173.62 4 8
-place shallows_farm "균사 번식지" farm FungalColony shallows 215.88 175.88 8 0
-place shallows_market "군체 결절" market FungalColony shallows 211.38 173.62 8 0
-place shallows_watch "촉수 경계지" watch Roots shallows 216.62 166.88 8 0
-place shallows_archive "기억 포낭" archive FungalColony shallows 206.12 175.12 4 0
+place refuge_rest "기사단 피난 마을 공동 숙소" rest Bedroll refuge 169.29 472.16 12 0
+place refuge_warehouse "기사단 피난 마을 배급 창고" warehouse Cart refuge 178.76 472.16 12 0
+place refuge_clinic "기사단 피난 마을 진료소" clinic MedicalCot refuge 170.35 477.4 4 8
+place refuge_farm "기사단 피난 마을 생존 작물밭" farm FieldBed refuge 180.87 480.58 8 0
+place refuge_market "기사단 피난 마을 교역 마당" market NoticeBoard refuge 174.56 477.4 12 0
+place refuge_watch "기사단 피난 마을 경계 초소" watch Fence refuge 181.9 467.96 12 0
+place refuge_archive "기사단 피난 마을 기록 작업대" archive WorkTable refuge 167.18 479.5 4 0
+place pilgrimage_rest "국경 교역로 공동 숙소" rest Bedroll pilgrimage 478.66 472.16 12 0
+place pilgrimage_warehouse "국경 교역로 배급 창고" warehouse Cart pilgrimage 488.14 472.16 12 0
+place pilgrimage_clinic "국경 교역로 진료소" clinic MedicalCot pilgrimage 479.72 477.4 4 8
+place pilgrimage_farm "국경 교역로 생존 작물밭" farm FieldBed pilgrimage 490.24 480.58 8 0
+place pilgrimage_market "국경 교역로 교역 마당" market NoticeBoard pilgrimage 483.93 477.4 12 0
+place pilgrimage_watch "국경 교역로 경계 초소" watch Fence pilgrimage 491.28 467.96 12 0
+place pilgrimage_archive "국경 교역로 기록 작업대" archive WorkTable pilgrimage 476.55 479.5 4 0
+place graves_rest "정화 기사단 전초 공동 숙소" rest Bedroll graves 478.66 240.13 12 0
+place graves_warehouse "정화 기사단 전초 배급 창고" warehouse Cart graves 488.14 240.13 12 0
+place graves_clinic "정화 기사단 전초 진료소" clinic MedicalCot graves 479.72 245.37 4 8
+place graves_farm "정화 기사단 전초 생존 작물밭" farm FieldBed graves 490.24 248.54 8 0
+place graves_market "정화 기사단 전초 교역 마당" market NoticeBoard graves 483.93 245.37 12 0
+place graves_watch "정화 기사단 전초 경계 초소" watch Fence graves 491.28 235.93 12 0
+place graves_archive "정화 기사단 전초 자재 가공대" archive WorkTable graves 476.55 247.47 4 0
+place marsh_rest "융합된 육벽" rest Roots marsh 691.36 694.53 12 0
+place marsh_warehouse "감염 저장낭" warehouse Roots marsh 700.83 694.53 12 0
+place marsh_clinic "재생 포낭" clinic FungalColony marsh 692.42 699.77 4 8
+place marsh_farm "균사 번식지" farm FungalColony marsh 702.94 702.94 8 0
+place marsh_market "군체 결절" market FungalColony marsh 696.63 699.77 12 0
+place marsh_watch "촉수 경계지" watch Roots marsh 703.97 690.32 12 0
+place marsh_archive "기억 포낭" archive FungalColony marsh 689.25 701.87 4 0
+place cathedral_rest "성도 외곽 수도원 공동 숙소" rest Bedroll cathedral 236.96 240.13 12 0
+place cathedral_warehouse "성도 외곽 수도원 배급 창고" warehouse Cart cathedral 246.44 240.13 12 0
+place cathedral_clinic "성도 외곽 수도원 진료소" clinic MedicalCot cathedral 238.03 245.37 4 8
+place cathedral_farm "성도 외곽 수도원 생존 작물밭" farm FieldBed cathedral 248.54 248.54 8 0
+place cathedral_market "성도 외곽 수도원 교역 마당" market NoticeBoard cathedral 242.23 245.37 12 0
+place cathedral_watch "성도 외곽 수도원 경계 초소" watch Fence cathedral 249.58 235.93 12 0
+place cathedral_archive "성도 외곽 수도원 기록 작업대" archive WorkTable cathedral 234.85 247.47 4 0
+place growth_rest "융합된 육벽" rest Roots growth 710.69 472.16 12 0
+place growth_warehouse "감염 저장낭" warehouse Roots growth 720.17 472.16 12 0
+place growth_clinic "재생 포낭" clinic FungalColony growth 711.76 477.4 4 8
+place growth_farm "균사 번식지" farm FungalColony growth 722.27 480.58 8 0
+place growth_market "군체 결절" market FungalColony growth 715.96 477.4 12 0
+place growth_watch "촉수 경계지" watch Roots growth 723.31 467.96 12 0
+place growth_archive "기억 포낭" archive FungalColony growth 708.58 479.5 4 0
+place burial_rest "융합된 육벽" rest Roots burial 169.29 704.2 12 0
+place burial_warehouse "감염 저장낭" warehouse Roots burial 178.76 704.2 12 0
+place burial_clinic "재생 포낭" clinic FungalColony burial 170.35 709.44 4 8
+place burial_farm "균사 번식지" farm FungalColony burial 180.87 712.61 8 0
+place burial_market "군체 결절" market FungalColony burial 174.56 709.44 12 0
+place burial_watch "촉수 경계지" watch Roots burial 181.9 699.99 12 0
+place burial_archive "기억 포낭" archive FungalColony burial 167.18 711.53 4 0
+place redfield_rest "융합된 육벽" rest Roots redfield 478.66 723.53 12 0
+place redfield_warehouse "감염 저장낭" warehouse Roots redfield 488.14 723.53 12 0
+place redfield_clinic "재생 포낭" clinic FungalColony redfield 479.72 728.77 4 8
+place redfield_farm "균사 번식지" farm FungalColony redfield 490.24 731.94 8 0
+place redfield_market "군체 결절" market FungalColony redfield 483.93 728.77 12 0
+place redfield_watch "촉수 경계지" watch Roots redfield 491.28 719.33 12 0
+place redfield_archive "기억 포낭" archive FungalColony redfield 476.55 730.87 4 0
+place shallows_rest "융합된 육벽" rest Roots shallows 836.38 704.2 12 0
+place shallows_warehouse "감염 저장낭" warehouse Roots shallows 845.85 704.2 12 0
+place shallows_clinic "재생 포낭" clinic FungalColony shallows 837.44 709.44 4 8
+place shallows_farm "균사 번식지" farm FungalColony shallows 847.96 712.61 8 0
+place shallows_market "군체 결절" market FungalColony shallows 841.65 709.44 12 0
+place shallows_watch "촉수 경계지" watch Roots shallows 848.99 699.99 12 0
+place shallows_archive "기억 포낭" archive FungalColony shallows 834.27 711.53 4 0
 # Border posts use the same life-place loader and models.
 line request_food "{other}, 식량이 모자랍니다. 한 끼를 나눌 수 있겠습니까?"
 line request_food "{other}, 다음 일을 하려면 먼저 먹어야 합니다. 거래하겠습니까?"
@@ -202,20 +202,20 @@ route cathedral_warehouse refuge_market
 route cathedral_warehouse pilgrimage_market
 route cathedral_warehouse graves_market
 
-place north_sluice_rest "북부 수문촌 공동 숙소" rest Bedroll north_sluice 280.25 59.25 12 0
-place north_sluice_warehouse "북부 수문촌 보급 창고" warehouse Cart north_sluice 290.25 63.25 6 0
-place north_sluice_clinic "북부 수문촌 진료소" clinic MedicalCot north_sluice 281.25 67.25 5 6
-place north_sluice_farm "북부 수문촌 생존 작물밭" farm FieldBed north_sluice 289.25 70.25 8 0
-place north_sluice_market "북부 수문촌 교역 마당" market NoticeBoard north_sluice 286.25 65.25 8 0
-place north_sluice_watch "북부 수문촌 경계 초소" watch Fence north_sluice 293.25 59.25 6 0
-place north_sluice_archive "북부 수문촌 작업 기록실" archive WorkTable north_sluice 277.25 68.25 4 0
-place drowned_archive_rest "침수 기록도시 공동 숙소" rest Bedroll drowned_archive 268.25 134.25 12 0
-place drowned_archive_warehouse "침수 기록도시 보급 창고" warehouse Cart drowned_archive 278.25 138.25 6 0
-place drowned_archive_clinic "침수 기록도시 진료소" clinic MedicalCot drowned_archive 269.25 142.25 5 24
-place drowned_archive_farm "침수 기록도시 생존 작물밭" farm FieldBed drowned_archive 277.25 145.25 8 0
-place drowned_archive_market "침수 기록도시 교역 마당" market NoticeBoard drowned_archive 274.25 140.25 8 0
-place drowned_archive_watch "침수 기록도시 경계 초소" watch Fence drowned_archive 281.25 134.25 6 0
-place drowned_archive_archive "침수 기록도시 작업 기록실" archive WorkTable drowned_archive 265.25 143.25 4 0
+place north_sluice_rest "북부 수문촌 공동 숙소" rest Bedroll north_sluice 476.74 92.82 12 0
+place north_sluice_warehouse "북부 수문촌 보급 창고" warehouse Cart north_sluice 490.76 98.43 12 0
+place north_sluice_clinic "북부 수문촌 진료소" clinic MedicalCot north_sluice 478.14 104.04 5 6
+place north_sluice_farm "북부 수문촌 생존 작물밭" farm FieldBed north_sluice 489.35 108.24 8 0
+place north_sluice_market "북부 수문촌 교역 마당" market NoticeBoard north_sluice 485.15 101.23 12 0
+place north_sluice_watch "북부 수문촌 경계 초소" watch Fence north_sluice 494.96 92.82 12 0
+place north_sluice_archive "북부 수문촌 작업 기록실" archive WorkTable north_sluice 472.53 105.44 4 0
+place drowned_archive_rest "침수 기록도시 공동 숙소" rest Bedroll drowned_archive 254.37 92.82 12 0
+place drowned_archive_warehouse "침수 기록도시 보급 창고" warehouse Cart drowned_archive 268.39 98.43 12 0
+place drowned_archive_clinic "침수 기록도시 진료소" clinic MedicalCot drowned_archive 255.78 104.04 5 24
+place drowned_archive_farm "침수 기록도시 생존 작물밭" farm FieldBed drowned_archive 266.99 108.24 8 0
+place drowned_archive_market "침수 기록도시 교역 마당" market NoticeBoard drowned_archive 262.79 101.23 12 0
+place drowned_archive_watch "침수 기록도시 경계 초소" watch Fence drowned_archive 272.6 92.82 12 0
+place drowned_archive_archive "침수 기록도시 작업 기록실" archive WorkTable drowned_archive 250.17 105.44 4 0
 resident north_sluice_00 north_sluice_rest north_sluice_market 5 7 30
 resident north_sluice_01 north_sluice_rest north_sluice_market 6 7 35
 resident north_sluice_02 north_sluice_rest north_sluice_warehouse 7 7 40
@@ -250,13 +250,13 @@ route drowned_archive_warehouse north_sluice_market
 route cathedral_warehouse drowned_archive_market
 
 # Greater eastern frontier
-place salt_crossing_rest "소금길 검문촌 숙소" rest Bedroll salt_crossing 464.25 248.25 8 0
-place salt_crossing_warehouse "소금길 검문촌 창고" warehouse Cart salt_crossing 476.25 241.25 6 0
-place salt_crossing_clinic "소금길 검문촌 진료소" clinic MedicalCot salt_crossing 466.25 250.25 5 6
-place salt_crossing_farm "소금길 검문촌 작물밭" farm FieldBed salt_crossing 473.25 255.25 6 0
-place salt_crossing_market "소금길 검문촌 교역 마당" market NoticeBoard salt_crossing 473.25 248.25 8 0
-place salt_crossing_watch "소금길 검문촌 경계 초소" watch Fence salt_crossing 477.25 239.25 4 0
-place salt_crossing_archive "소금길 검문촌 기록 작업대" archive WorkTable salt_crossing 462.25 246.25 4 0
+place salt_crossing_rest "소금길 검문촌 숙소" rest Bedroll salt_crossing 833.05 478.28 12 0
+place salt_crossing_warehouse "소금길 검문촌 창고" warehouse Cart salt_crossing 849.87 468.47 12 0
+place salt_crossing_clinic "소금길 검문촌 진료소" clinic MedicalCot salt_crossing 835.85 481.09 5 6
+place salt_crossing_farm "소금길 검문촌 작물밭" farm FieldBed salt_crossing 845.67 488.1 6 0
+place salt_crossing_market "소금길 검문촌 교역 마당" market NoticeBoard salt_crossing 845.67 478.28 12 0
+place salt_crossing_watch "소금길 검문촌 경계 초소" watch Fence salt_crossing 851.27 465.67 12 0
+place salt_crossing_archive "소금길 검문촌 기록 작업대" archive WorkTable salt_crossing 830.25 475.48 4 0
 resident salt_crossing_00 salt_crossing_rest salt_crossing_market 5 7 30
 resident salt_crossing_01 salt_crossing_rest salt_crossing_watch 6 7 35
 resident salt_crossing_02 salt_crossing_rest salt_crossing_clinic 7 7 40
@@ -265,42 +265,114 @@ route north_sluice_warehouse salt_crossing_market
 route salt_crossing_warehouse north_sluice_market
 route salt_crossing_warehouse drowned_archive_market
 route drowned_archive_warehouse salt_crossing_market
-place glass_marsh_rest "유리습지 검역소 숙소" rest Bedroll glass_marsh 674.25 393.25 8 0
-place glass_marsh_warehouse "유리습지 검역소 창고" warehouse Cart glass_marsh 686.25 386.25 6 0
-place glass_marsh_clinic "유리습지 검역소 진료소" clinic MedicalCot glass_marsh 676.25 395.25 5 18
-place glass_marsh_farm "유리습지 검역소 작물밭" farm FieldBed glass_marsh 683.25 400.25 6 0
-place glass_marsh_market "유리습지 검역소 교역 마당" market NoticeBoard glass_marsh 683.25 393.25 8 0
-place glass_marsh_watch "유리습지 검역소 경계 초소" watch Fence glass_marsh 687.25 384.25 4 0
-place glass_marsh_archive "유리습지 검역소 기록 작업대" archive WorkTable glass_marsh 672.25 391.25 4 0
+place glass_marsh_rest "유리습지 검역소 숙소" rest Bedroll glass_marsh 833.05 246.25 12 0
+place glass_marsh_warehouse "유리습지 검역소 창고" warehouse Cart glass_marsh 849.87 236.44 12 0
+place glass_marsh_clinic "유리습지 검역소 진료소" clinic MedicalCot glass_marsh 835.85 249.06 5 18
+place glass_marsh_farm "유리습지 검역소 작물밭" farm FieldBed glass_marsh 845.67 256.07 6 0
+place glass_marsh_market "유리습지 검역소 교역 마당" market NoticeBoard glass_marsh 845.67 246.25 12 0
+place glass_marsh_watch "유리습지 검역소 경계 초소" watch Fence glass_marsh 851.27 233.64 12 0
+place glass_marsh_archive "유리습지 검역소 기록 작업대" archive WorkTable glass_marsh 830.25 243.45 4 0
 resident glass_marsh_00 glass_marsh_rest glass_marsh_market 5 7 30
 resident glass_marsh_01 glass_marsh_rest glass_marsh_watch 6 7 35
 resident glass_marsh_02 glass_marsh_rest glass_marsh_clinic 7 7 40
 resident glass_marsh_03 glass_marsh_rest glass_marsh_archive 8 7 45
 route salt_crossing_warehouse glass_marsh_market
 route glass_marsh_warehouse salt_crossing_market
-place black_bridge_rest "흑교 난민촌 숙소" rest Bedroll black_bridge 909.25 528.25 8 0
-place black_bridge_warehouse "흑교 난민촌 창고" warehouse Cart black_bridge 921.25 521.25 6 0
-place black_bridge_clinic "흑교 난민촌 진료소" clinic MedicalCot black_bridge 911.25 530.25 5 18
-place black_bridge_farm "흑교 난민촌 작물밭" farm FieldBed black_bridge 918.25 535.25 6 0
-place black_bridge_market "흑교 난민촌 교역 마당" market NoticeBoard black_bridge 918.25 528.25 8 0
-place black_bridge_watch "흑교 난민촌 경계 초소" watch Fence black_bridge 922.25 519.25 4 0
-place black_bridge_archive "흑교 난민촌 기록 작업대" archive WorkTable black_bridge 907.25 526.25 4 0
+place black_bridge_rest "흑교 난민촌 숙소" rest Bedroll black_bridge 475.34 884.34 12 0
+place black_bridge_warehouse "흑교 난민촌 창고" warehouse Cart black_bridge 492.16 874.53 12 0
+place black_bridge_clinic "흑교 난민촌 진료소" clinic MedicalCot black_bridge 478.14 887.14 5 18
+place black_bridge_farm "흑교 난민촌 작물밭" farm FieldBed black_bridge 487.95 894.15 6 0
+place black_bridge_market "흑교 난민촌 교역 마당" market NoticeBoard black_bridge 487.95 884.34 12 0
+place black_bridge_watch "흑교 난민촌 경계 초소" watch Fence black_bridge 493.56 871.72 12 0
+place black_bridge_archive "흑교 난민촌 기록 작업대" archive WorkTable black_bridge 472.53 881.54 4 0
 resident black_bridge_00 black_bridge_rest black_bridge_market 5 7 30
 resident black_bridge_01 black_bridge_rest black_bridge_watch 6 7 35
 resident black_bridge_02 black_bridge_rest black_bridge_clinic 7 7 40
 resident black_bridge_03 black_bridge_rest black_bridge_farm 8 7 45
 route glass_marsh_warehouse black_bridge_market
 route black_bridge_warehouse glass_marsh_market
-place hush_observatory_rest "침묵 관측소 숙소" rest Bedroll hush_observatory 1129.25 685.25 8 0
-place hush_observatory_warehouse "침묵 관측소 창고" warehouse Cart hush_observatory 1141.25 678.25 6 0
-place hush_observatory_clinic "침묵 관측소 진료소" clinic MedicalCot hush_observatory 1131.25 687.25 5 18
-place hush_observatory_farm "침묵 관측소 작물밭" farm FieldBed hush_observatory 1138.25 692.25 6 0
-place hush_observatory_market "침묵 관측소 교역 마당" market NoticeBoard hush_observatory 1138.25 685.25 8 0
-place hush_observatory_watch "침묵 관측소 경계 초소" watch Fence hush_observatory 1142.25 676.25 4 0
-place hush_observatory_archive "침묵 관측소 기록 작업대" archive WorkTable hush_observatory 1127.25 683.25 4 0
+place hush_observatory_rest "침묵 관측소 숙소" rest Bedroll hush_observatory 146.62 884.34 12 0
+place hush_observatory_warehouse "침묵 관측소 창고" warehouse Cart hush_observatory 163.45 874.53 12 0
+place hush_observatory_clinic "침묵 관측소 진료소" clinic MedicalCot hush_observatory 149.43 887.14 5 18
+place hush_observatory_farm "침묵 관측소 작물밭" farm FieldBed hush_observatory 159.24 894.15 6 0
+place hush_observatory_market "침묵 관측소 교역 마당" market NoticeBoard hush_observatory 159.24 884.34 12 0
+place hush_observatory_watch "침묵 관측소 경계 초소" watch Fence hush_observatory 164.85 871.72 12 0
+place hush_observatory_archive "침묵 관측소 기록 작업대" archive WorkTable hush_observatory 143.82 881.54 4 0
 resident hush_observatory_00 hush_observatory_rest hush_observatory_market 5 7 30
 resident hush_observatory_01 hush_observatory_rest hush_observatory_watch 6 7 35
 resident hush_observatory_02 hush_observatory_rest hush_observatory_clinic 7 7 40
 resident hush_observatory_03 hush_observatory_rest hush_observatory_archive 8 7 45
 route black_bridge_warehouse hush_observatory_market
 route hush_observatory_warehouse black_bridge_market
+resident salt_crossing_04 salt_crossing_rest salt_crossing_watch 7 7 36
+resident salt_crossing_05 salt_crossing_rest salt_crossing_market 7 7 36
+resident salt_crossing_06 salt_crossing_rest salt_crossing_clinic 7 7 36
+resident salt_crossing_07 salt_crossing_rest salt_crossing_archive 7 7 36
+resident salt_crossing_08 salt_crossing_rest salt_crossing_farm 7 7 36
+resident salt_crossing_09 salt_crossing_rest salt_crossing_watch 7 7 36
+resident salt_crossing_10 salt_crossing_rest salt_crossing_market 7 7 36
+resident salt_crossing_11 salt_crossing_rest salt_crossing_clinic 7 7 36
+resident salt_crossing_12 salt_crossing_rest salt_crossing_archive 7 7 36
+resident salt_crossing_13 salt_crossing_rest salt_crossing_farm 7 7 36
+resident salt_crossing_14 salt_crossing_rest salt_crossing_watch 7 7 36
+resident salt_crossing_15 salt_crossing_rest salt_crossing_market 7 7 36
+resident salt_crossing_16 salt_crossing_rest salt_crossing_clinic 7 7 36
+resident salt_crossing_17 salt_crossing_rest salt_crossing_archive 7 7 36
+resident salt_crossing_18 salt_crossing_rest salt_crossing_farm 7 7 36
+resident salt_crossing_19 salt_crossing_rest salt_crossing_watch 7 7 36
+resident glass_marsh_04 glass_marsh_rest glass_marsh_watch 7 7 36
+resident glass_marsh_05 glass_marsh_rest glass_marsh_market 7 7 36
+resident glass_marsh_06 glass_marsh_rest glass_marsh_clinic 7 7 36
+resident glass_marsh_07 glass_marsh_rest glass_marsh_archive 7 7 36
+resident glass_marsh_08 glass_marsh_rest glass_marsh_farm 7 7 36
+resident glass_marsh_09 glass_marsh_rest glass_marsh_watch 7 7 36
+resident glass_marsh_10 glass_marsh_rest glass_marsh_market 7 7 36
+resident glass_marsh_11 glass_marsh_rest glass_marsh_clinic 7 7 36
+resident glass_marsh_12 glass_marsh_rest glass_marsh_archive 7 7 36
+resident glass_marsh_13 glass_marsh_rest glass_marsh_farm 7 7 36
+resident glass_marsh_14 glass_marsh_rest glass_marsh_watch 7 7 36
+resident glass_marsh_15 glass_marsh_rest glass_marsh_market 7 7 36
+resident glass_marsh_16 glass_marsh_rest glass_marsh_clinic 7 7 36
+resident glass_marsh_17 glass_marsh_rest glass_marsh_archive 7 7 36
+resident glass_marsh_18 glass_marsh_rest glass_marsh_farm 7 7 36
+resident glass_marsh_19 glass_marsh_rest glass_marsh_watch 7 7 36
+resident black_bridge_04 black_bridge_rest black_bridge_watch 7 7 36
+resident black_bridge_05 black_bridge_rest black_bridge_market 7 7 36
+resident black_bridge_06 black_bridge_rest black_bridge_clinic 7 7 36
+resident black_bridge_07 black_bridge_rest black_bridge_archive 7 7 36
+resident black_bridge_08 black_bridge_rest black_bridge_farm 7 7 36
+resident black_bridge_09 black_bridge_rest black_bridge_watch 7 7 36
+resident black_bridge_10 black_bridge_rest black_bridge_market 7 7 36
+resident black_bridge_11 black_bridge_rest black_bridge_clinic 7 7 36
+resident black_bridge_12 black_bridge_rest black_bridge_archive 7 7 36
+resident black_bridge_13 black_bridge_rest black_bridge_farm 7 7 36
+resident black_bridge_14 black_bridge_rest black_bridge_watch 7 7 36
+resident black_bridge_15 black_bridge_rest black_bridge_market 7 7 36
+resident black_bridge_16 black_bridge_rest black_bridge_clinic 7 7 36
+resident black_bridge_17 black_bridge_rest black_bridge_archive 7 7 36
+resident black_bridge_18 black_bridge_rest black_bridge_farm 7 7 36
+resident black_bridge_19 black_bridge_rest black_bridge_watch 7 7 36
+resident hush_observatory_04 hush_observatory_rest hush_observatory_watch 7 7 36
+resident hush_observatory_05 hush_observatory_rest hush_observatory_market 7 7 36
+resident hush_observatory_06 hush_observatory_rest hush_observatory_clinic 7 7 36
+resident hush_observatory_07 hush_observatory_rest hush_observatory_archive 7 7 36
+resident hush_observatory_08 hush_observatory_rest hush_observatory_farm 7 7 36
+resident hush_observatory_09 hush_observatory_rest hush_observatory_watch 7 7 36
+resident hush_observatory_10 hush_observatory_rest hush_observatory_market 7 7 36
+resident hush_observatory_11 hush_observatory_rest hush_observatory_clinic 7 7 36
+resident hush_observatory_12 hush_observatory_rest hush_observatory_archive 7 7 36
+resident hush_observatory_13 hush_observatory_rest hush_observatory_farm 7 7 36
+resident hush_observatory_14 hush_observatory_rest hush_observatory_watch 7 7 36
+resident hush_observatory_15 hush_observatory_rest hush_observatory_market 7 7 36
+resident hush_observatory_16 hush_observatory_rest hush_observatory_clinic 7 7 36
+resident hush_observatory_17 hush_observatory_rest hush_observatory_archive 7 7 36
+resident hush_observatory_18 hush_observatory_rest hush_observatory_farm 7 7 36
+resident hush_observatory_19 hush_observatory_rest hush_observatory_watch 7 7 36
+route salt_crossing_warehouse pilgrimage_market
+route pilgrimage_warehouse salt_crossing_market
+route glass_marsh_warehouse pilgrimage_market
+route pilgrimage_warehouse glass_marsh_market
+route black_bridge_warehouse pilgrimage_market
+route pilgrimage_warehouse black_bridge_market
+route hush_observatory_warehouse pilgrimage_market
+route pilgrimage_warehouse hush_observatory_market

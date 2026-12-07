@@ -1,0 +1,204 @@
+<section id="git-worktree-ox" aria-label="Git 기말고사 O/X · Worktree">
+  <h1>Git 기말고사 O/X · Worktree</h1>
+  <div class="viz-row">
+    <span data-progress class="tabular-nums" aria-live="polite"></span>
+    <span data-score role="status"></span>
+  </div>
+  <p data-context class="text-small"></p>
+  <p data-question aria-live="polite"></p>
+  <div class="viz-row" role="group" aria-label="답 선택">
+    <button type="button" class="btn" data-choice="O" aria-label="O, 맞다">O</button>
+    <button type="button" class="btn" data-choice="X" aria-label="X, 틀리다">X</button>
+  </div>
+  <p data-feedback aria-live="polite" hidden></p>
+  <div class="viz-row">
+    <button type="button" class="btn" data-prev>이전</button>
+    <button type="button" class="btn" data-next>다음</button>
+    <button type="button" class="btn btn-primary" data-submit disabled>채점하기</button>
+    <button type="button" class="btn" data-refresh>새로고침</button>
+  </div>
+</section>
+<style>
+  #git-worktree-ox > * + * { margin-top: calc(var(--font-size-base, 14px) * .8); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('git-worktree-ox');
+  const rounds = [
+  {
+    "context": "1회차 · GameProject(main), Game-Player(player), Game-Enemy(enemy)는 같은 로컬 저장소의 Worktree입니다. 세 브랜치는 같은 커밋에서 시작하고 working tree는 깨끗합니다. 각 문항에서 실행한 작업은 다음 문항에 이어집니다. 병합은 Git 기본 설정을 사용합니다.",
+    "items": [
+      [
+        "AI A가 Game-Player에서 player.cpp를 수정하고 저장했다. 이때 Game-Enemy의 player.cpp는 시작 시점 내용 그대로다.",
+        "O",
+        "저장은 현재 폴더의 파일에 적용됩니다."
+      ],
+      [
+        "AI A가 player.cpp를 스테이징한 뒤 2차 수정을 저장했다. 다시 git add를 하지 않은 채 git commit을 실행했다. 2차 수정까지 player에 기록됐다.",
+        "X",
+        "커밋은 SA의 내용을 기록합니다. 2차 수정은 Game-Player의 WD에 남습니다."
+      ],
+      [
+        "AI B는 Game-Enemy에서 enemy.cpp를 수정해 커밋했다. 이 커밋은 GameProject에서 git log enemy로 찾을 수 있지만 GameProject의 enemy.cpp에는 아직 반영되지 않았다.",
+        "O",
+        "브랜치 기록을 공유하므로 로그에서 볼 수 있습니다. GameProject의 파일은 main 기준으로 유지됩니다."
+      ],
+      [
+        "GameProject에서 git merge player가 성공했다. 이제 player.cpp에는 AI A가 커밋한 버전과 커밋 뒤 WD에만 남아 있던 수정이 모두 들어 있다.",
+        "X",
+        "main에 반영되는 것은 player에 커밋한 버전입니다. 미커밋 수정은 Game-Player에 남습니다."
+      ],
+      [
+        "이어서 GameProject에서 git merge enemy가 충돌 없이 성공했다. 이제 Game-Enemy의 player.cpp에도 AI A의 커밋이 들어 있다.",
+        "X",
+        "병합은 현재 브랜치인 main에 적용됐습니다. enemy의 작업 파일은 enemy 기준입니다."
+      ],
+      [
+        "AI A가 Game-Player에서 git status를 실행하면, 2번에서 커밋되지 않은 player.cpp의 수정이 여전히 표시된다.",
+        "O",
+        "main에서 진행한 병합은 Game-Player의 미커밋 WD를 바꾸지 않습니다."
+      ],
+      [
+        "이 시점에 GameProject에서 git log main을 보면 AI A와 AI B의 커밋을 모두 확인할 수 있다.",
+        "O",
+        "두 브랜치가 모두 main에 병합됐으므로 두 커밋이 main의 이력에 포함됩니다."
+      ],
+      [
+        "GameProject에서 두 번의 병합 결과를 빌드하려면 반드시 먼저 원격 저장소에 Push해야 한다.",
+        "X",
+        "병합 결과는 GameProject에 이미 반영되어 로컬에서 빌드할 수 있습니다."
+      ]
+    ]
+  },
+  {
+    "context": "2회차 · GameProject(main), Game-Player(player), Game-Enemy(enemy)는 같은 로컬 저장소의 Worktree입니다. 세 브랜치는 같은 커밋에서 시작하고 working tree는 깨끗합니다. 각 문항에서 실행한 작업은 다음 문항에 이어집니다. 병합은 Git 기본 설정을 사용합니다.",
+    "items": [
+      [
+        "AI A가 Game-Player에서 player.cpp를 커밋한다. 사용자는 GameProject에서 이를 병합하려고 git checkout player를 먼저 실행한다. 기본 옵션으로 이 전환은 성공한다.",
+        "X",
+        "player가 Game-Player에 이미 체크아웃되어 있어 기본 옵션의 전환은 거부됩니다. GameProject는 main에 남습니다."
+      ],
+      [
+        "사용자가 GameProject에서 main 상태로 git merge player를 실행한다. 병합은 성공했고, GameProject의 player.cpp에 AI A가 커밋한 내용이 들어온다.",
+        "O",
+        "현재 브랜치인 main에 player의 커밋이 반영됩니다."
+      ],
+      [
+        "AI B가 Game-Enemy에서 enemy.cpp를 수정해 커밋했다. AI B가 같은 폴더에서 git merge main을 실행해 충돌 없이 병합하면, 그 폴더에 AI A의 player.cpp 변경도 들어온다.",
+        "O",
+        "현재 브랜치인 enemy에 main의 변경을 합쳤으므로 Game-Enemy에서도 player.cpp의 변경을 볼 수 있습니다."
+      ],
+      [
+        "3번 병합이 성공했으므로 GameProject의 main에도 AI B가 커밋한 enemy.cpp 변경이 들어 있다.",
+        "X",
+        "3번은 Game-Enemy에서 실행했으므로 병합 결과는 enemy에 들어갑니다. main은 기존 위치에 있습니다."
+      ],
+      [
+        "이어서 AI B가 enemy.cpp를 다시 수정해 저장만 했다. GameProject에서 git merge enemy가 성공하면 AI B의 마지막 저장분도 main에 들어온다.",
+        "X",
+        "main에는 enemy의 커밋된 내용만 들어옵니다. 마지막 저장분은 Game-Enemy의 WD에 남습니다."
+      ],
+      [
+        "5번 직후 GameProject와 Game-Enemy의 최신 커밋이 같더라도, 두 폴더의 enemy.cpp 내용은 다를 수 있다.",
+        "O",
+        "병합 후 두 브랜치가 같은 커밋을 가리켜도 Game-Enemy에는 저장만 한 수정이 남아 있습니다."
+      ],
+      [
+        "사용자가 Game-Player에서 빌드에 성공하면 GameProject에서 통합한 player와 enemy의 조합도 검증한 셈이다.",
+        "X",
+        "Game-Player는 player 브랜치의 파일을 빌드합니다. 통합 결과는 GameProject에서 확인해야 합니다."
+      ],
+      [
+        "AI B가 Game-Enemy에서 마지막 저장분을 스테이징하고 커밋하면, GameProject의 git log enemy로 새 커밋을 확인할 수 있다. 다만 GameProject의 enemy.cpp에는 그 변경이 아직 들어오지 않는다.",
+        "O",
+        "공유 기록으로 새 커밋을 조회할 수 있습니다. main에 반영하려면 통합 작업이 필요합니다."
+      ]
+    ]
+  }
+];
+  let round = 0;
+  let questions = rounds[round].items;
+  const find = (name) => root.querySelector('[data-' + name + ']');
+  const buttons = [...root.querySelectorAll('[data-choice]')];
+  let index = 0;
+  let answers = questions.map(() => null);
+  let submitted = false;
+  const count = () => answers.filter(Boolean).length;
+
+  function render() {
+    const [question, correct, explanation] = questions[index];
+    find('context').textContent = rounds[round].context;
+    find('question').textContent = (index + 1) + '. ' + question;
+    find('progress').textContent = (round + 1) + '회차 · ' + (index + 1) + ' / ' + questions.length + '번 · ' + count() + '문항 답변';
+    find('score').textContent = submitted ? '점수 ' + answers.filter((answer, i) => answer === questions[i][1]).length + ' / ' + questions.length : '';
+    find('feedback').hidden = !submitted;
+    find('feedback').textContent = submitted
+      ? (answers[index] === correct ? '맞았습니다.' : '틀렸습니다.') + ' 내 답 ' + answers[index] + ' · 정답 ' + correct + ' — ' + explanation
+      : '';
+    buttons.forEach((button) => {
+      button.disabled = submitted;
+      button.setAttribute('aria-pressed', String(answers[index] === button.dataset.choice));
+    });
+    find('prev').disabled = index === 0;
+    find('next').disabled = index === questions.length - 1;
+    find('submit').hidden = submitted;
+    find('submit').disabled = count() < questions.length;
+  }
+
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent;
+    if (!Array.isArray(saved?.answers) || saved.answers.length !== questions.length) return;
+    round = Number.isInteger(saved.round) && rounds[saved.round] ? saved.round : 0;
+    questions = rounds[round].items;
+    answers = saved.answers.map((answer) => answer === 'O' || answer === 'X' ? answer : null);
+    index = Number.isInteger(saved.index) && questions[saved.index] ? saved.index : 0;
+    submitted = Boolean(saved.submitted) && count() === questions.length;
+  }
+
+  function update() {
+    render();
+    window.openai?.setWidgetState?.({
+      modelContent: { answers, submitted },
+      privateContent: { round, answers, index, submitted }
+    })?.catch(() => {});
+  }
+
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    if (submitted) return;
+    answers[index] = button.dataset.choice;
+    update();
+  }));
+  find('refresh').addEventListener('click', () => {
+    round = (round + 1) % rounds.length;
+    questions = rounds[round].items;
+    index = 0;
+    answers = questions.map(() => null);
+    submitted = false;
+    update();
+  });
+  find('prev').addEventListener('click', () => {
+    index -= 1;
+    update();
+  });
+  find('next').addEventListener('click', () => {
+    index += 1;
+    update();
+  });
+  find('submit').addEventListener('click', () => {
+    if (count() !== questions.length) return;
+    submitted = true;
+    index = 0;
+    update();
+    find('next').focus();
+  });
+  window.addEventListener('openai:set_globals', (event) => {
+    restore(event.detail?.globals?.widgetState);
+    render();
+  });
+  restore(window.openai?.widgetState);
+  render();
+})();
+</script>
+
+
+

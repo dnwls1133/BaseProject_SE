@@ -1,0 +1,370 @@
+<section id="git-final-random-ox" aria-label="Git 기말고사 O/X · 강의 10~14">
+  <h1>Git 기말고사 O/X · 강의 10~14</h1>
+  <div class="viz-row">
+    <span data-progress class="tabular-nums" aria-live="polite"></span>
+    <span data-score role="status"></span>
+  </div>
+  <p data-context class="text-small"></p>
+  <p data-question aria-live="polite"></p>
+  <div class="viz-row" role="group" aria-label="답 선택">
+    <button type="button" class="btn" data-choice="O" aria-label="O, 맞다">O</button>
+    <button type="button" class="btn" data-choice="X" aria-label="X, 틀리다">X</button>
+  </div>
+  <p data-feedback aria-live="polite" hidden></p>
+  <div class="viz-row">
+    <button type="button" class="btn" data-prev>이전</button>
+    <button type="button" class="btn" data-next>다음</button>
+    <button type="button" class="btn btn-primary" data-submit disabled>채점하기</button>
+    <button type="button" class="btn" data-refresh>새로고침</button>
+  </div>
+</section>
+<style>
+  #git-final-random-ox > * + * { margin-top: calc(var(--font-size-base, 14px) * .8); }
+</style>
+<script>
+(() => {
+  const root = document.getElementById('git-final-random-ox');
+  const groups = [
+  [
+    [
+      "Game-Player에서 player.cpp를 스테이징한 뒤 한 번 더 수정했다. 이때 Game-Player에서 git reset HEAD -- player.cpp를 실행하면, WD의 마지막 수정도 사라진다.",
+      "X",
+      "경로를 지정한 reset은 player.cpp의 SA를 HEAD에 맞춥니다. WD 파일은 유지됩니다."
+    ],
+    [
+      "Game-Enemy에서 enemy.cpp의 1차 수정을 스테이징하고 2차 수정을 저장했다. git stash push --keep-index 후에는 1차 수정이 SA에 남는다.",
+      "O",
+      "--keep-index는 이미 스테이징한 변경을 SA와 작업 파일에 남깁니다."
+    ],
+    [
+      "Game-Player에서 추적 중인 player.cpp를 수정하고 Untracked인 notes.txt를 만든 뒤 기본 git stash push를 실행했다. notes.txt는 Game-Player에서 계속 보인다.",
+      "O",
+      "기본 Stash는 Untracked 파일을 포함하지 않습니다. 포함하려면 -u를 붙입니다."
+    ],
+    [
+      "Game-Enemy에서 추적 중인 enemy.cpp를 스테이징한 뒤 직전 커밋으로 git reset --soft를 했다. 이때 enemy의 HEAD가 이동하므로 스테이징했던 내용도 대상 커밋의 내용으로 바뀐다.",
+      "X",
+      "Soft Reset은 HEAD와 현재 브랜치만 이동합니다. SA와 WD는 유지됩니다."
+    ],
+    [
+      "Game-Player에서 추적 중인 player.cpp를 수정했고 별도 파일 memo.txt는 Untracked다. git stash push -u 후 git stash pop이 성공하면 memo.txt가 돌아오고 해당 Stash 항목이 제거된다.",
+      "O",
+      "-u로 Untracked 파일도 보관합니다. 성공한 pop은 적용한 항목을 목록에서 제거합니다."
+    ],
+    [
+      "Game-Player의 player는 P2를 가리킨다. 여기서 git checkout P1 -- player.cpp가 성공하면 player.cpp의 WD와 SA가 P1의 내용으로 바뀌고 player 포인터는 P2에 남는다.",
+      "O",
+      "커밋과 경로를 함께 지정한 Checkout은 선택한 파일을 WD와 SA에 복원합니다. HEAD와 브랜치 포인터는 유지됩니다."
+    ],
+    [
+      "Game-Enemy에 추적되지 않은 scratch.txt가 있다. 그 폴더에서 git clean -n을 실행하면 삭제 예정 목록은 표시되고 scratch.txt는 디스크에 남는다.",
+      "O",
+      "-n은 미리보기입니다. 실제로 삭제하지 않습니다."
+    ],
+    [
+      "Game-Player의 미추적 파일 중 local.log는 .gitignore에 포함된다. Game-Player에서 git clean -f를 실행하면 local.log도 삭제된다.",
+      "X",
+      "기본 clean은 무시된 파일을 건너뜁니다. -f는 삭제를 허용하는 옵션입니다."
+    ],
+    [
+      "공통 조상에서 player는 player.cpp를 삭제했고 main은 같은 파일을 수정했다. GameProject에서 git merge player를 하면 Git이 삭제를 먼저 선택해 충돌 없이 끝난다.",
+      "X",
+      "한쪽의 삭제도 변경입니다. 양쪽에서 각각 수정과 삭제를 하면 modify/delete 충돌이 생깁니다."
+    ],
+    [
+      "Game-Player가 P2에서 기존 파일을 수정한 뒤 git reset --mixed P1을 실행했다. player 포인터와 SA는 P1에 맞춰지고 WD의 수정은 유지된다.",
+      "O",
+      "Mixed Reset은 현재 브랜치와 SA를 이동하고 WD에는 손대지 않습니다."
+    ],
+    [
+      "Game-Enemy의 Stash 두 개 중 오래된 항목을 git stash show로 확인하면, 그 항목이 Game-Enemy의 WD에 적용된다.",
+      "X",
+      "show는 보관된 변경을 조회합니다. 적용하려면 apply나 pop을 사용합니다."
+    ],
+    [
+      "Game-Player에서 만든 Stash를 Game-Enemy에서 지정해 적용할 수 있으며, 그때 현재 파일 상태에 따라 충돌할 수 있다.",
+      "O",
+      "Stash 목록은 Worktree 사이에서 공유됩니다. 적용은 실행한 Worktree의 현재 상태를 기준으로 진행됩니다."
+    ]
+  ],
+  [
+    [
+      "동료가 원격 main에 새 커밋을 Push했다. GameProject에서 git fetch origin을 하면 origin/main뿐 아니라 GameProject의 main 작업 파일도 자동으로 바뀐다.",
+      "X",
+      "Fetch는 원격 추적 브랜치를 갱신합니다. 로컬 main과 그 파일에는 별도 통합이 필요합니다."
+    ],
+    [
+      "Game-Player의 player와 origin/player가 서로 갈라졌다. Game-Player에서 git pull --ff-only를 하면 로컬 작업을 보존하기 위해 Merge 커밋을 만든다.",
+      "X",
+      "--ff-only는 Fast-forward가 불가능하면 통합을 거부합니다."
+    ],
+    [
+      "GameProject에서 git push -u origin main에 성공하면 로컬 main의 업스트림이 설정된다. Game-Player의 player 업스트림까지 같은 대상으로 바뀌지는 않는다.",
+      "O",
+      "업스트림은 브랜치별 설정입니다. 이 명령은 로컬 main의 추적 관계를 설정합니다."
+    ],
+    [
+      "GameProject에서 git fetch origin으로 새 원격 커밋을 가져왔다. Game-Player에서도 갱신된 origin/main을 조회할 수 있지만 player.cpp의 WD가 Fetch만으로 바뀌지는 않는다.",
+      "O",
+      "연결된 Worktree는 원격 추적 브랜치를 공유합니다. 각 WD의 파일은 그대로입니다."
+    ],
+    [
+      "GameProject를 기본 옵션으로 Clone했다. 복제본의 origin은 Clone에 사용한 원본 저장소를 가리킨다.",
+      "O",
+      "기본 Clone은 복제한 원본 주소를 origin으로 등록합니다."
+    ],
+    [
+      "GameProject 옆에 git init --bare ../team.git로 저장소를 만든 뒤 origin으로 등록할 수 있다. 인터넷 연결이 없어도 로컬 경로로 Push할 수 있다.",
+      "O",
+      "원격은 로컬 저장소가 연결하는 다른 저장소입니다. 같은 컴퓨터의 Bare 저장소도 사용할 수 있습니다."
+    ],
+    [
+      "동료가 원격 player에 Push한 직후 아직 Fetch하지 않았다. Game-Player의 git branch -vv가 origin/player와의 차이를 표시하므로 원격 서버의 최신 상태까지 확인한 셈이다.",
+      "X",
+      "branch -vv는 로컬에 저장된 원격 추적 참조를 기준으로 표시합니다."
+    ],
+    [
+      "GameProject에서 git push origin --delete player에 성공하면, Game-Player의 로컬 player 브랜치도 삭제된다.",
+      "X",
+      "Push의 삭제 대상은 원격 브랜치입니다. 로컬 player는 별도 참조로 남습니다."
+    ],
+    [
+      "GameProject에서 git remote -v를 실행하면 등록한 원격 이름과 URL을 볼 수 있다. 이 명령 때문에 로컬 main의 파일은 바뀌지 않는다.",
+      "O",
+      "remote -v는 원격 연결 설정을 조회합니다."
+    ],
+    [
+      "GameProject에서 git checkout -b review origin/enemy를 기본 설정으로 실행했다. review가 origin/enemy의 커밋에서 시작해도 별도의 Push로 두 브랜치에 같은 이름을 붙여야만 추적 설정을 할 수 있다.",
+      "X",
+      "기본 설정에서는 원격 추적 브랜치에서 새 로컬 브랜치를 만들 때 업스트림도 자동 설정됩니다."
+    ]
+  ],
+  [
+    [
+      "player가 main과 갈라진 뒤 Game-Player에서 git rebase main이 성공했다. 다시 적용된 player 커밋의 ID는 바뀌지만 main의 포인터는 그대로다.",
+      "O",
+      "Rebase는 현재 player의 커밋을 main 위에 새로 생성합니다."
+    ],
+    [
+      "공통 조상 뒤에 main은 M1을, player는 P1과 P2를 만들었다. Game-Player에서 git rebase main을 성공시키면 P2의 변경이 P1의 변경보다 먼저 적용된다.",
+      "X",
+      "Rebase는 선택한 커밋을 오래된 것부터 순서대로 다시 적용합니다."
+    ],
+    [
+      "Game-Player에서 player를 main 위로 Rebase한 뒤, 그 사이 main이 그대로라면 GameProject에서 git merge player를 Fast-forward 할 수 있다.",
+      "O",
+      "Rebase 후 main의 끝 커밋이 player의 조상이 됩니다."
+    ],
+    [
+      "공통 조상에서 갈라져 main과 enemy에 각자 커밋이 생겼다. GameProject에서 git merge enemy가 충돌 없이 성공했다면, 기본 설정에서는 결과 커밋에 두 부모가 있다.",
+      "O",
+      "갈라진 두 이력을 일반 Merge로 통합하면 양쪽 끝 커밋을 부모로 가진 Merge 커밋이 생깁니다."
+    ],
+    [
+      "player에 새 커밋 두 개가 있고 main에도 다른 커밋이 있다. Game-Player에서 git rebase main이 성공하면 player에 두 부모를 가진 Merge 커밋 하나가 생긴다.",
+      "X",
+      "일반적인 Rebase는 player의 각 변경을 main 위에 개별 커밋으로 재적용합니다."
+    ]
+  ],
+  [
+    [
+      "enemy에서 E1은 enemy.cpp를, E2는 loot.cpp를 각각 추가했다. 두 파일이 없는 GameProject에서 git cherry-pick E2가 성공하면 loot.cpp만 추가된다.",
+      "O",
+      "E2의 변경만 적용하므로 E1의 enemy.cpp는 따라오지 않습니다."
+    ],
+    [
+      "Game-Player에서 main을 기준으로 Interactive Rebase를 시작했다. player의 두 번째 커밋을 squash로 지정하면 그 변경이 직전 커밋에 합쳐질 수 있다.",
+      "O",
+      "squash는 해당 커밋의 변경을 작업 목록의 직전 커밋과 합칩니다."
+    ],
+    [
+      "main은 M을, enemy는 공통 조상에서 갈라져 E1을 가리킨다. player는 E1 뒤에 P1을 추가했다. Game-Player에서 git rebase --onto main enemy player를 실행하면 E1과 P1이 둘 다 M 위에 다시 적용된다.",
+      "X",
+      "enemy에 이미 포함된 E1은 제외합니다. player 쪽의 P1만 M 위로 옮깁니다."
+    ],
+    [
+      "GameProject에서 player 커밋 하나를 Cherry-pick하다 충돌이 나서 git cherry-pick --abort를 실행했다. 그러면 Game-Player의 player 브랜치도 해당 커밋 이전으로 이동한다.",
+      "X",
+      "중단은 명령을 실행한 GameProject의 Cherry-pick을 취소합니다. 원본 player 브랜치는 이동하지 않습니다."
+    ],
+    [
+      "player의 최근 두 커밋을 대상으로 Interactive Rebase를 시작했다. 마지막 커밋을 pick 대신 reword로 바꾸면 해당 커밋의 메시지를 수정할 수 있다.",
+      "O",
+      "reword는 변경 내용을 재적용하면서 커밋 메시지를 편집할 수 있게 합니다."
+    ],
+    [
+      "Game-Player에서 P1과 P2의 순서를 Interactive Rebase 작업 목록에서 바꾸면, 의존 관계가 있는 변경이라도 항상 충돌 없이 끝난다.",
+      "X",
+      "적용 순서를 바꿀 수 있지만 앞선 변경을 전제로 하는 패치는 충돌할 수 있습니다."
+    ],
+    [
+      "player 커밋 P2를 GameProject의 main에 문제없이 Cherry-pick했다. main의 새 커밋은 현재 main의 이전 HEAD를 부모로 삼는다.",
+      "O",
+      "Cherry-pick은 변경을 현재 브랜치에 새 커밋으로 기록합니다."
+    ],
+    [
+      "공통 조상 A 뒤에 enemy의 E1이 있고, 그 뒤에 player의 P1이 있다. Game-Player에서 별도 범위 지정 없이 git rebase main을 하면 E1이 main에 없는 경우에도 항상 P1만 다시 적용된다.",
+      "X",
+      "main에 없는 E1도 일반 Rebase 대상이 될 수 있습니다. P1만 옮기려면 enemy를 경계로 --onto를 사용할 수 있습니다."
+    ],
+    [
+      "Game-Player에서 Interactive Rebase 중 한 커밋을 edit로 지정하면, 해당 커밋을 적용한 시점에 멈춰 내용을 수정할 수 있다.",
+      "O",
+      "edit는 적용한 커밋을 수정할 기회를 줍니다. 작업 후 rebase --continue로 이어갑니다."
+    ]
+  ],
+  [
+    [
+      "GameProject에서 player와 enemy를 병합한 뒤 Game-Player에서 빌드에 성공하면, 통합된 main도 빌드에 성공한 것으로 볼 수 있다.",
+      "X",
+      "Game-Player는 player의 작업 파일을 빌드합니다. 통합된 main은 GameProject에서 확인합니다."
+    ],
+    [
+      "player가 이미 Game-Player에서 체크아웃된 상태다. GameProject에서 git checkout player를 기본 옵션으로 실행하면 두 폴더 모두 player가 된다.",
+      "X",
+      "같은 브랜치의 중복 체크아웃은 기본적으로 거부됩니다."
+    ],
+    [
+      "GameProject에서 git branch review를 실행하면 review라는 별도 작업 폴더도 생긴다.",
+      "X",
+      "branch는 브랜치 참조를 만듭니다. 별도 폴더를 연결하려면 worktree add를 사용합니다."
+    ],
+    [
+      "GameProject에서 기존 review 브랜치를 지정해 git worktree add ../Game-Review review가 성공하면 GameProject는 main에 남는다.",
+      "O",
+      "review는 새 작업 폴더에 체크아웃됩니다. 명령을 실행한 원래 폴더의 브랜치는 유지됩니다."
+    ],
+    [
+      "GameProject에만 저장한 미커밋 수정은, 같은 커밋을 가리키는 새 review 브랜치를 worktree add로 열 때 Game-Review에 자동 복제된다.",
+      "X",
+      "새 폴더는 review가 가리키는 커밋을 펼칩니다. 다른 Worktree의 미커밋 변경은 복제되지 않습니다."
+    ],
+    [
+      "Game-Enemy에서 git worktree list를 실행하면 GameProject와 Game-Player가 어느 브랜치에 연결되어 있는지도 확인할 수 있다.",
+      "O",
+      "worktree list는 같은 저장소에 연결된 작업 폴더와 브랜치 정보를 표시합니다."
+    ],
+    [
+      "AI에게 ‘Game-Player의 player.cpp만 수정’이라고 지시하면 Worktree가 다른 폴더에 대한 접근을 기술적으로 차단한다.",
+      "X",
+      "Worktree는 작업 폴더를 분리합니다. 파일 접근 권한을 제한하는 보안 장치는 아닙니다."
+    ]
+  ]
+];
+  const bank = groups.flat();
+  const quotas = [2, 2, 1, 2, 1];
+  const context = 'GameProject(main), Game-Player(player), Game-Enemy(enemy)는 같은 저장소에 연결된 Worktree입니다. 각 문항은 독립 상황이며 별도 설명이 없으면 Git 기본 설정을 사용합니다.';
+
+  function shuffle(items) {
+    const shuffled = [...items];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return shuffled;
+  }
+
+  function draw(previous = []) {
+    let offset = 0;
+    const selected = groups.flatMap((group, i) => {
+      const available = group.map((_, j) => offset + j).filter(id => !previous.includes(id));
+      offset += group.length;
+      return shuffle(available).slice(0, quotas[i]);
+    });
+    return shuffle(selected);
+  }
+
+  let round = 1;
+  let questionIds = draw();
+  let questions = questionIds.map(id => bank[id]);
+  const find = (name) => root.querySelector('[data-' + name + ']');
+  const buttons = [...root.querySelectorAll('[data-choice]')];
+  let index = 0;
+  let answers = questions.map(() => null);
+  let submitted = false;
+  const count = () => answers.filter(Boolean).length;
+
+  function render() {
+    const [question, correct, explanation] = questions[index];
+    find('context').textContent = context;
+    find('question').textContent = (index + 1) + '. ' + question;
+    find('progress').textContent = round + '회차 · ' + (index + 1) + ' / ' + questions.length + '번 · ' + count() + '문항 답변';
+    find('score').textContent = submitted ? '점수 ' + answers.filter((answer, i) => answer === questions[i][1]).length + ' / ' + questions.length : '';
+    find('feedback').hidden = !submitted;
+    find('feedback').textContent = submitted
+      ? (answers[index] === correct ? '맞았습니다.' : '틀렸습니다.') + ' 내 답 ' + answers[index] + ' · 정답 ' + correct + ' — ' + explanation
+      : '';
+    buttons.forEach((button) => {
+      button.disabled = submitted;
+      button.setAttribute('aria-pressed', String(answers[index] === button.dataset.choice));
+    });
+    find('prev').disabled = index === 0;
+    find('next').disabled = index === questions.length - 1;
+    find('submit').hidden = submitted;
+    find('submit').disabled = count() < questions.length;
+  }
+
+  function restore(snapshot) {
+    const saved = snapshot?.privateContent;
+    if (!Array.isArray(saved?.answers) || saved.answers.length !== questions.length) return;
+    if (!Array.isArray(saved.questionIds) || saved.questionIds.length !== questions.length ||
+        new Set(saved.questionIds).size !== questions.length ||
+        !saved.questionIds.every(id => Number.isInteger(id) && bank[id])) return;
+    round = Number.isSafeInteger(saved.round) && saved.round > 0 ? saved.round : 1;
+    questionIds = [...saved.questionIds];
+    questions = questionIds.map(id => bank[id]);
+    answers = saved.answers.map((answer) => answer === 'O' || answer === 'X' ? answer : null);
+    index = Number.isInteger(saved.index) && questions[saved.index] ? saved.index : 0;
+    submitted = Boolean(saved.submitted) && count() === questions.length;
+  }
+
+  function update() {
+    render();
+    window.openai?.setWidgetState?.({
+      modelContent: { answers, submitted, questions: questions.map(item => item[0]) },
+      privateContent: { round, questionIds, answers, index, submitted }
+    })?.catch(() => {});
+  }
+
+  buttons.forEach((button) => button.addEventListener('click', () => {
+    if (submitted) return;
+    answers[index] = button.dataset.choice;
+    update();
+  }));
+  find('refresh').addEventListener('click', () => {
+    round += 1;
+    questionIds = draw(questionIds);
+    questions = questionIds.map(id => bank[id]);
+    index = 0;
+    answers = questions.map(() => null);
+    submitted = false;
+    update();
+  });
+  find('prev').addEventListener('click', () => {
+    index -= 1;
+    update();
+  });
+  find('next').addEventListener('click', () => {
+    index += 1;
+    update();
+  });
+  find('submit').addEventListener('click', () => {
+    if (count() !== questions.length) return;
+    submitted = true;
+    index = 0;
+    update();
+    find('next').focus();
+  });
+  window.addEventListener('openai:set_globals', (event) => {
+    restore(event.detail?.globals?.widgetState);
+    render();
+  });
+  restore(window.openai?.widgetState);
+  render();
+})();
+</script>
+
+
+
+
+

@@ -50,7 +50,7 @@ bool LevelOne::SaveWorld(bool manual)
         std::ostringstream out;
         out.imbue(std::locale::classic());
         out << std::setprecision(std::numeric_limits<double>::max_digits10);
-        out << "version 1\nsave_schema 12\nsave_header " << std::quoted(worldFile) << ' '
+        out << "version 1\nsave_schema 13\nsave_header " << std::quoted(worldFile) << ' '
             << society.Signature() << ' ' << map.seed << ' ' << enemies.size() << '\n';
         out << "player_stats " << stats.level << ' ' << stats.experience << ' '
             << stats.totalExperience << ' ' << stats.points << ' ' << stats.strength << ' '
@@ -61,6 +61,11 @@ bool LevelOne::SaveWorld(bool manual)
             << time << ' ' << phase << ' ' << movement << ' ' << facing << ' ' << aimX << ' '
             << aimY << ' ' << attackTime << ' ' << attackCooldown << ' ' << hurtTime << ' '
             << attackAimX << ' ' << attackAimY << ' ' << attackResolved << '\n';
+        out << "skill_tree 1\n";
+        for (const auto& entry : learnedSkills)
+        {
+            out << "skill_learned " << std::quoted(entry.first) << ' ' << entry.second << '\n';
+        }
         out << "player_combo " << attackStep << ' ' << attackChainTime << '\n';
         if (content.maximumMana > 0)
         {
@@ -206,6 +211,7 @@ bool LevelOne::RestoreWorld(bool automatic)
         float restoredWardTime = 0, restoredWardReduction = 0;
         int restoredSkillPage = 0;
         std::map<std::string, float> restoredCooldowns;
+        std::map<std::string, int> restoredLearnedSkills;
         std::string restoredSkillId;
         PlayerSkillCast restoredCast;
         int restoredKills = 0, restoredPickups = 0, restoredExpedition = 0, expectedEnemies = 0;
@@ -221,7 +227,7 @@ bool LevelOne::RestoreWorld(bool automatic)
                 if (command == "save_schema")
                 {
                     Require(records.insert(command).second, "duplicate save schema");
-                    row.Integer(9, 12);
+                    row.Integer(9, 13);
                 }
                 else if (command == "save_header")
                 {
@@ -271,6 +277,18 @@ bool LevelOne::RestoreWorld(bool automatic)
                                 motion[10] <= content.rules.attackDuration && motion[11] >= 0 &&
                                 motion[12] >= 0,
                             "invalid player animation timers");
+                }
+                else if (command == "skill_tree")
+                {
+                    Require(records.insert(command).second, "duplicate skill tree");
+                    row.Integer(1, 1);
+                }
+                else if (command == "skill_learned")
+                {
+                    const auto id = row.Word();
+                    Require(!id.empty(), "empty learned skill ID");
+                    Require(restoredLearnedSkills.emplace(id, row.Integer(0, 1000000)).second,
+                            "duplicate learned skill");
                 }
                 else if (command == "player_combo")
                 {
@@ -454,6 +472,38 @@ bool LevelOne::RestoreWorld(bool automatic)
         }
         restoredSociety.FinishRestore(restoredMap);
         restoredSociety.ReconcilePositions(restoredMap);
+        ContentData::Require(restoredLearnedSkills.empty() || records.count("skill_tree"),
+                             "missing skill tree header");
+        ContentData::Require(restoredLearnedSkills.size() <=
+                                 static_cast<std::size_t>((restoredStats.level - 1) * 3),
+                             "skill point budget exceeded");
+        for (int slot = 0; slot < LevelData::PlayerSkillSlots; ++slot)
+        {
+            const auto& skill = content.playerSkills[slot];
+            if (restoredLearnedSkills.find(skill.id) == restoredLearnedSkills.end())
+            {
+                continue;
+            }
+            ContentData::Require(restoredStats.level >=
+                                     2 + (slot / LevelData::PlayerSkillsPerPage) * 2,
+                                 "learned skill level requirement");
+            if (slot >= LevelData::PlayerSkillsPerPage)
+            {
+                const auto& parent = content.playerSkills[slot - LevelData::PlayerSkillsPerPage];
+                const auto found = restoredLearnedSkills.find(parent.id);
+                ContentData::Require(found != restoredLearnedSkills.end() && found->second >= 3,
+                                     "learned skill prerequisite");
+            }
+        }
+        for (const auto& entry : restoredLearnedSkills)
+        {
+            const bool known = std::any_of(content.playerSkills.begin(), content.playerSkills.end(),
+                                           [&](const PlayerSkillDefinition& skill)
+                                           {
+                                               return skill.id == entry.first;
+                                           });
+            ContentData::Require(known, "unknown learned skill");
+        }
         // All saved records are validated before replacing the live scene.
         autosaveAllowed = false;
         if (!Generate(seed))
@@ -465,6 +515,7 @@ bool LevelOne::RestoreWorld(bool automatic)
         simulation = std::move(restoredSimulation);
         society = std::move(restoredSociety);
         stats = restoredStats;
+        learnedSkills = std::move(restoredLearnedSkills);
         enemies = std::move(restoredEnemies);
         populationRandomState = restoredPopulationRandom;
         drops = std::move(restoredDrops);
@@ -515,7 +566,8 @@ bool LevelOne::RestoreWorld(bool automatic)
             {
                 skillCooldowns[slot] = std::min(previousCooldown->second, skill.cooldown);
             }
-            if (skill.id == restoredSkillId && restoredCast.remaining > 0 &&
+            if (SkillLearned(skill.id) && skill.id == restoredSkillId &&
+                restoredCast.remaining > 0 &&
                 stats.health > 0 && attackTime <= 0)
             {
                 playerCast = restoredCast;

@@ -24,11 +24,76 @@ SceneRect Union(SceneRect a, SceneRect b)
     return {std::min(a.left, b.left), std::min(a.top, b.top), std::max(a.right, b.right),
             std::max(a.bottom, b.bottom)};
 }
+
+Vec3 ComponentMin(Vec3 a, Vec3 b)
+{
+    return {std::min(a.x, b.x), std::min(a.y, b.y), std::min(a.z, b.z)};
+}
+
+Vec3 ComponentMax(Vec3 a, Vec3 b)
+{
+    return {std::max(a.x, b.x), std::max(a.y, b.y), std::max(a.z, b.z)};
+}
+
+void TransformBounds(const Mat4& transform, Vec3 minimum, Vec3 maximum, Vec3& lo, Vec3& hi)
+{
+    const auto& m = transform.m;
+    if (m[3] == 0 && m[7] == 0 && m[11] == 0 && m[15] == 1)
+    {
+        const Vec3 center = transform.Transform((minimum + maximum) * .5f);
+        const Vec3 half = (maximum - minimum) * .5f;
+        const Vec3 extent{
+            std::abs(m[0]) * half.x + std::abs(m[4]) * half.y + std::abs(m[8]) * half.z,
+            std::abs(m[1]) * half.x + std::abs(m[5]) * half.y + std::abs(m[9]) * half.z,
+            std::abs(m[2]) * half.x + std::abs(m[6]) * half.y + std::abs(m[10]) * half.z};
+        lo = center - extent;
+        hi = center + extent;
+        return;
+    }
+
+    // A projective matrix can give each corner a different homogeneous divisor.
+    lo = {1e9f, 1e9f, 1e9f};
+    hi = {-1e9f, -1e9f, -1e9f};
+    for (int i = 0; i < 8; ++i)
+    {
+        const Vec3 q = transform.Transform({i & 1 ? maximum.x : minimum.x,
+                                            i & 2 ? maximum.y : minimum.y,
+                                            i & 4 ? maximum.z : minimum.z});
+        lo = ComponentMin(lo, q);
+        hi = ComponentMax(hi, q);
+    }
+}
 } // namespace
 
 Scene::Node::Node(Scene* owner, std::string name, bool screenSpace)
     : owner(owner), name(std::move(name)), screenSpace(screenSpace)
 {
+}
+
+void Scene::Node::SetTransform3D(const Mat4& value)
+{
+    if (std::memcmp(local3D.m, value.m, sizeof(local3D.m)) != 0)
+    {
+        const Mat4 identity;
+        local3D = value;
+        hasLocalTransform = std::memcmp(local3D.m, identity.m, sizeof(local3D.m)) != 0;
+        InvalidateTransform3D();
+    }
+}
+
+void Scene::Node::InvalidateTransform3D()
+{
+    if (transformDirty)
+    {
+        // Dirty ancestors already mark their descendants. New nodes also start dirty.
+        return;
+    }
+
+    transformDirty = true;
+    for (auto& child : children)
+    {
+        child->InvalidateTransform3D();
+    }
 }
 
 Scene::Scene() : root(this, "Root", false)
@@ -99,7 +164,7 @@ void Scene::Clear()
     root.children.clear();
     worldList.clear();
     root.active = root.visible = true;
-    root.local3D = root.world3D = Mat4{};
+    root.SetTransform3D(Mat4{});
     root.clipped = false;
     statistics = {};
 }
@@ -193,14 +258,29 @@ void Scene::RemoveDestroyed()
     Prune(root);
 }
 
-void Scene::RefreshBounds(Node& node, Point worldOffset, const Renderer& renderer)
+void Scene::RefreshBounds(Node& node, Point worldOffset, const Camera3D* camera)
 {
-    node.world3D = (node.parent ? node.parent->world3D : Mat4{}) * node.local3D;
     node.drawableCount = 0;
     node.unbounded = false;
     if (!node.active || !node.visible || (node.actor && !node.actor->IsVisible()))
     {
         return;
+    }
+    if (node.transformDirty)
+    {
+        const bool inheritsTransform = node.parent && node.parent->hasWorldTransform;
+        if (inheritsTransform)
+        {
+            node.world3D = node.hasLocalTransform ? node.parent->world3D * node.local3D
+                                                  : node.parent->world3D;
+        }
+        else
+        {
+            node.world3D = node.local3D;
+        }
+        node.hasWorldTransform = inheritsTransform || node.hasLocalTransform;
+        node.transformDirty = false;
+        node.boundsCached = false;
     }
     if (node.actor && node.actor->RenderPasses() != 0)
     {
@@ -209,44 +289,36 @@ void Scene::RefreshBounds(Node& node, Point worldOffset, const Renderer& rendere
         if (!node.unbounded)
         {
             const Actor& actor = *node.actor;
-            float x = node.screenSpace ? actor.x : (actor.x - actor.y) * 32 - worldOffset.x;
-            float y = node.screenSpace ? actor.y : (actor.x + actor.y) * 16 - worldOffset.y;
-            SceneRect b = actor.RenderBounds();
-            node.bounds = {b.left + x, b.top + y, b.right + x, b.bottom + y};
-            if (!node.screenSpace && renderer.IsWorld3D())
+            if (!node.screenSpace && camera)
             {
                 const Vec3 position{actor.x, actor.elevation, actor.y};
                 if (!node.boundsCached ||
                     std::memcmp(&node.cachedPosition, &position, sizeof(Vec3)) != 0 ||
                     std::memcmp(&node.cachedMinimum, &actor.bounds3DMin, sizeof(Vec3)) != 0 ||
-                    std::memcmp(&node.cachedMaximum, &actor.bounds3DMax, sizeof(Vec3)) != 0 ||
-                    std::memcmp(node.cachedTransform.m, node.world3D.m, sizeof(Mat4)) != 0)
+                    std::memcmp(&node.cachedMaximum, &actor.bounds3DMax, sizeof(Vec3)) != 0)
                 {
-                    node.worldMinimum = {1e9f, 1e9f, 1e9f};
-                    node.worldMaximum = {-1e9f, -1e9f, -1e9f};
-                    for (int i = 0; i < 8; ++i)
+                    const Vec3 minimum =
+                        position + ComponentMin(actor.bounds3DMin, actor.bounds3DMax);
+                    const Vec3 maximum =
+                        position + ComponentMax(actor.bounds3DMin, actor.bounds3DMax);
+                    if (node.hasWorldTransform)
                     {
-                        const Vec3 q = node.world3D.Transform(
-                            position + Vec3{i & 1 ? actor.bounds3DMax.x : actor.bounds3DMin.x,
-                                            i & 2 ? actor.bounds3DMax.y : actor.bounds3DMin.y,
-                                            i & 4 ? actor.bounds3DMax.z : actor.bounds3DMin.z});
-                        node.worldMinimum = {std::min(node.worldMinimum.x, q.x),
-                                             std::min(node.worldMinimum.y, q.y),
-                                             std::min(node.worldMinimum.z, q.z)};
-                        node.worldMaximum = {std::max(node.worldMaximum.x, q.x),
-                                             std::max(node.worldMaximum.y, q.y),
-                                             std::max(node.worldMaximum.z, q.z)};
+                        TransformBounds(node.world3D, minimum, maximum, node.worldMinimum,
+                                        node.worldMaximum);
+                    }
+                    else
+                    {
+                        node.worldMinimum = minimum;
+                        node.worldMaximum = maximum;
                     }
                     node.cachedPosition = position;
                     node.cachedMinimum = actor.bounds3DMin;
                     node.cachedMaximum = actor.bounds3DMax;
-                    node.cachedTransform = node.world3D;
                     node.boundsCached = true;
                     Profile::Add(Profile::Metric::SceneBoundsRebuild);
                 }
                 Vec3 minimum, maximum;
-                renderer.Camera().ProjectBounds(node.worldMinimum, node.worldMaximum, minimum,
-                                                maximum);
+                camera->ProjectBounds(node.worldMinimum, node.worldMaximum, minimum, maximum);
                 node.bounds = {minimum.x, minimum.y, maximum.x, maximum.y};
                 // Include labels, and offscreen casters whose shadows enter the view.
                 node.bounds.left -= 220;
@@ -254,11 +326,20 @@ void Scene::RefreshBounds(Node& node, Point worldOffset, const Renderer& rendere
                 node.bounds.top -= 100;
                 node.bounds.bottom += 160;
             }
+            else
+            {
+                const float x =
+                    node.screenSpace ? actor.x : (actor.x - actor.y) * 32 - worldOffset.x;
+                const float y =
+                    node.screenSpace ? actor.y : (actor.x + actor.y) * 16 - worldOffset.y;
+                const SceneRect b = actor.RenderBounds();
+                node.bounds = {b.left + x, b.top + y, b.right + x, b.bottom + y};
+            }
         }
     }
     for (auto& child : node.children)
     {
-        RefreshBounds(*child, worldOffset, renderer);
+        RefreshBounds(*child, worldOffset, camera);
         if (child->drawableCount == 0)
         {
             continue;
@@ -310,10 +391,11 @@ void Scene::Render(Renderer& renderer, float time, Point worldOffset)
 {
     SceneRect viewport{0, 0, static_cast<float>(renderer.Width()),
                        static_cast<float>(renderer.Height())};
+    const Camera3D* camera = renderer.IsWorld3D() ? &renderer.Camera() : nullptr;
     {
         PROFILE_SCOPE(ScenePrepare);
         ApplyStates(root, true, true);
-        RefreshBounds(root, worldOffset, renderer);
+        RefreshBounds(root, worldOffset, camera);
         statistics.visibleActors = statistics.culledActors = statistics.culledGroups = 0;
         renderList.clear();
         Collect(root, viewport);

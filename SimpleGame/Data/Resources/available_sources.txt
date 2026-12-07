@@ -1,5 +1,7 @@
 Altar
 Arch_Ruined_2m
+Archive_WetSlabs
+Archive_WetWindow
 Barrel
 Bed_Straw
 Bench
@@ -69,6 +71,8 @@ Roof_Slate_2m
 Roof_Wood_2m
 Rubble_Cluster
 Sack
+SaltRoad_Handcart
+SaltRoad_Stockade
 Scavenger
 Shelf
 Shovel
@@ -87,6 +91,7 @@ Wall_Stone_2m
 Wall_Timber_2m
 Wall_Window_2m
 Warden
+Warehouse_Deck
 Weak_AshWeaver
 Weak_HollowThrall
 Weak_StarvedHound

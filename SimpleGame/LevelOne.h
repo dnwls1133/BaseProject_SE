@@ -346,6 +346,12 @@ class LevelOne
     float mana = 0;
     float wardTime = 0, wardReduction = 0;
     int skillPage = 0, skillPageCount = 1;
+    bool skillTreeShown = false;
+    std::map<std::string, int> learnedSkills;
+    int AvailableSkillPoints() const;
+    std::string SkillUnlockReason(int slot) const;
+    void LearnPlayerSkill(int slot);
+    bool SkillLearned(const std::string& id) const;
     int attackStep = 0;
     float attackAimX = 0, attackAimY = 0;
     bool attackResolved = false;

@@ -259,7 +259,9 @@ void WorldSociety::Load(const std::string& root, const std::string& file, const 
                     loaded.factions[npc.faction].leader = index;
                 }
                 loaded.npcs.push_back(npc);
-                Require(loaded.npcs.size() <= MaxNpcCount, "too many initial NPCs");
+                Require(loaded.npcs.size() <= MaxNpcCount,
+                        "too many initial NPCs: " + std::to_string(loaded.npcs.size()) +
+                            " exceeds limit " + std::to_string(MaxNpcCount));
             }
             else if (command == "diplomacy")
             {

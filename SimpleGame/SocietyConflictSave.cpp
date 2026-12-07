@@ -23,6 +23,9 @@ void WorldSociety::WriteConflict(std::ostream& out) const
     }
     for (const auto& n : npcs)
     {
+        out << "war_growth " << std::quoted(n.id) << ' ' << n.combatExperience << ' '
+            << n.combatLevel << ' ' << n.combatPoints << ' ' << n.combatMastery << ' '
+            << n.learnedAttacks << '\n';
         out << "war_unit " << std::quoted(n.id) << ' ' << n.attackPattern << ' ' << n.attackSequence
             << ' ' << n.attackDuration << ' ' << n.attackOrigin.x << ' ' << n.attackOrigin.y << ' '
             << n.attackPoint.x << ' ' << n.attackPoint.y << '\n';
@@ -61,6 +64,20 @@ bool WorldSociety::ReadConflict(const std::string& command, ContentData::Row& ro
             restoredWarCells[current] = true;
         }
     }
+    else if (command == "war_growth")
+    {
+        const int index = NpcIndex(row.Word());
+        Require(index >= 0 && restoreSeen.insert(command + std::to_string(index)).second,
+                "invalid/duplicate NPC combat growth");
+        auto& npc = npcs[index];
+        npc.combatExperience = row.Integer(0, 1000000);
+        npc.combatLevel = row.Integer(1, 20);
+        npc.combatPoints = row.Integer(0, 19);
+        npc.combatMastery = row.Integer(0, 1000000);
+        const auto learned = row.Unsigned();
+        Require(learned <= 0xffffffffULL, "invalid NPC learned attack mask");
+        npc.learnedAttacks = static_cast<std::uint32_t>(learned);
+    }
     else if (command == "war_unit")
     {
         const int index = NpcIndex(row.Word());
@@ -91,7 +108,7 @@ bool WorldSociety::ReadConflict(const std::string& command, ContentData::Row& ro
     return true;
 }
 
-void WorldSociety::FinishConflictRestore() const
+void WorldSociety::FinishConflictRestore()
 {
     if (!conflictEnabled)
     {
@@ -106,7 +123,62 @@ void WorldSociety::FinishConflictRestore() const
     for (int i = 0; i < int(npcs.size()); ++i)
     {
         Require(restoreSeen.count("war_unit" + std::to_string(i)) != 0, "missing war unit");
-        const auto& n = npcs[i];
+        auto& n = npcs[i];
+        if (!restoreSeen.count("war_growth" + std::to_string(i)))
+        {
+            n.combatExperience = n.combatMastery = n.combatPoints = 0;
+            n.combatLevel = 1;
+            n.learnedAttacks = std::uint32_t(1) << BasicAttack(n);
+        }
+        Require(n.combatPoints <= n.combatLevel - 1,
+                "NPC combat points exceed earned levels");
+        Require((n.learnedAttacks & 1U) == 0, "invalid NPC idle skill");
+        int learnedLessons = 0;
+        for (int pattern = 1; pattern <= LastMagicPattern; ++pattern)
+        {
+            if (pattern != 1 && pattern != 5 &&
+                (n.learnedAttacks & (std::uint32_t(1) << pattern)) != 0)
+            {
+                const auto lesson = std::find_if(
+                    combatLessons.begin(), combatLessons.end(),
+                    [&](const CombatLesson& candidate)
+                    {
+                        return candidate.pattern == pattern;
+                    });
+                Require(lesson != combatLessons.end() && lesson->level <= n.combatLevel &&
+                            lesson->mastery <= n.combatMastery &&
+                            (lesson->prerequisite == 0 ||
+                             (n.learnedAttacks &
+                              (std::uint32_t(1) << lesson->prerequisite)) != 0),
+                        "NPC learned attack violates growth requirements");
+                ++learnedLessons;
+            }
+        }
+        Require(learnedLessons + n.combatPoints == n.combatLevel - 1,
+                "NPC learned attacks exceed earned points");
+        int requiredLevel = 1;
+        while (requiredLevel < 20 &&
+               n.combatExperience >= 18 * requiredLevel * (requiredLevel + 1))
+        {
+            ++requiredLevel;
+        }
+        Require(requiredLevel == n.combatLevel, "NPC combat level disagrees with experience");
+        n.learnedAttacks |= std::uint32_t(1) << BasicAttack(n);
+        n.signatureAttack = BasicAttack(n);
+        n.weaponAttack = BasicAttack(n);
+        for (int pattern = 1; pattern <= LastMagicPattern; ++pattern)
+        {
+            if (HasLearnedAttack(n, pattern))
+            {
+                n.signatureAttack = pattern;
+            }
+        }
+        if (n.attackPattern > 0 && !HasLearnedAttack(n, n.attackPattern))
+        {
+            n.attackPattern = BasicAttack(n);
+            n.windup = n.effectTime = 0;
+            n.wildlifeSkill = false;
+        }
         const float windup = n.wildTarget >= 0 && !n.wildlifeSkill ? rules.attackWindup
                                                                   : n.attackDuration;
         Require(n.windup <= windup, "invalid saved attack timing");
