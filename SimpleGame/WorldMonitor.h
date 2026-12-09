@@ -50,6 +50,7 @@ struct NpcEconomy
 struct Npc
 {
     std::string id, name, role, goal, faction, region, activity;
+    std::string socialRank, occupation;
     std::optional<std::string> targetNpc;
     bool alive, courier;
     float x, y, health, food, infection;
@@ -84,6 +85,7 @@ struct Region
     int residentTarget, residentTotal, residentAlive;
     std::optional<Mood> mood;
     std::optional<std::string> owner;
+    std::optional<std::string> representative;
     int localNpc, localMonsters;
     std::optional<double> food, infection;
     float security, fear, unrest, blood, hive, hospital, storehouse, wall;
@@ -167,6 +169,21 @@ struct Event
     std::string text;
 };
 
+struct Council
+{
+    std::optional<std::string> region;
+    int stage = 0;
+    std::uint64_t nextMeeting = 0, deadline = 0, discussionUntil = 0;
+    std::vector<std::string> attendees;
+};
+
+struct Disaster
+{
+    int stage = 0;
+    float x = 0, y = 0;
+    std::size_t burningCells = 0;
+};
+
 struct Snapshot
 {
     std::uint64_t sessionId, sequence, worldMinute;
@@ -178,6 +195,8 @@ struct Snapshot
     std::size_t villageTotal, npcAlive, monsterAlive, monsterActive;
     float playerX, playerY;
     int playerHealth, playerLevel;
+    Council council;
+    Disaster disaster;
     std::vector<Npc> npcs;
     std::vector<Region> regions;
     std::vector<Faction> factions;

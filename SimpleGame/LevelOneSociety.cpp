@@ -556,7 +556,8 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         r.Rect(p.x - 24, p.y - 91, 48 * npc.health / 100, 3, faction.color);
         if (focused || selected || showingMagic)
         {
-            const std::string label = npc.name + " · " + faction.name;
+            const std::string label = npc.name + " · " + society.CivicRankName(npc.socialRank) +
+                                      " · " + npc.occupation;
             std::string skill;
             if (npc.signatureAttack > 0)
             {
@@ -786,7 +787,9 @@ void LevelOne::DrawSocietyUI(Renderer& r)
     {
         const auto& npc = society.Npcs()[talkingNpc];
         const auto& faction = society.Factions()[npc.faction];
-        r.Text(x + 24, y + 36, npc.name + " · " + faction.name, gold, 22);
+        r.Text(x + 24, y + 36,
+               npc.name + " · " + society.CivicRankName(npc.socialRank) + " · " + npc.occupation,
+               gold, 22);
         r.Text(x + 24, y + 64, "현재: " + society.LifeLabel(talkingNpc), ink, 17);
         auto lines = WrapJournal(r, {dialogueResponse}, width - 48);
         const int perPage = std::max(1, int((height - 290) / 28));

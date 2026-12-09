@@ -16,6 +16,10 @@ void WorldSociety::Damage(int attacker, int target, float amount, WorldSimulatio
     {
         return;
     }
+    if (attacker >= 0 && wildlife.empty() && !CivicHostility(attacker, target))
+    {
+        return;
+    }
     auto& victim = npcs[target];
     if (!victim.Alive())
     {
@@ -402,6 +406,10 @@ void WorldSociety::TickActor(std::size_t index, float dt, WorldSimulation& world
         npc.farTime = 0;
     }
     npc.cooldown = std::max(0.f, npc.cooldown - dt);
+    if (TickCouncilActor(static_cast<int>(index), dt, map))
+    {
+        return;
+    }
     bool wildlifeChecked = false;
     if (conflictEnabled && (npc.wildTarget >= 0 || npc.windup <= 0))
     {

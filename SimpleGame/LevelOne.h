@@ -104,6 +104,7 @@ class LevelOne
         EnemyDefinition type;
         bool dead = false;
         bool wilderness = false;
+        bool meteor = false, meteorDormant = false;
         float respawnRemaining = 0;
         int targetKind = 0, targetIndex = -1;
         float decisionTime = 0, homeX = 0, homeY = 0;
@@ -306,7 +307,36 @@ class LevelOne
     std::list<FloatingText> numbers;
     bool keys[256] = {};
     bool started = false, paused = false, statPanel = false, completed = false;
-    CallbackActor player, terrain, hud, minimap, menus, atmosphere;
+    CallbackActor player, terrain, hud, minimap, menus, atmosphere, disasters;
+    struct MeteorPolicy
+    {
+        float firstDelay = 35, interval = 120, fallSeconds = 5;
+        float fireSeconds = 22, spreadSeconds = 1.5f, damage = 7;
+        int spawnCount = 10, fireLimit = 64;
+    };
+    struct FireCell
+    {
+        int x = 0, y = 0;
+        float remaining = 0;
+    };
+    struct MeteorState
+    {
+        int phase = 0;
+        float timer = 35, elapsed = 0, spreadClock = 0, damageClock = 0;
+        Point impact{};
+        std::uint32_t serial = 0;
+        std::vector<FireCell> fires;
+        std::vector<std::pair<int, int>> burned;
+    };
+    MeteorPolicy meteorPolicy;
+    MeteorState meteorState;
+    static constexpr int MeteorPoolSize = 24;
+    MeteorPolicy LoadMeteorPolicy() const;
+    void PrepareMeteorPool();
+    void UpdateDisasters(float dt);
+    void DrawDisasters(Renderer& renderer, ActorPass pass);
+    bool IgniteCell(int x, int y);
+    void MeteorImpact();
     Scene scene;
     Scene::Node* lootGroup = nullptr;
     Scene::Node* numberGroup = nullptr;

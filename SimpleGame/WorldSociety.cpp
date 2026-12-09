@@ -124,6 +124,7 @@ void WorldSociety::Update(float dt, WorldSimulation& world, const RandomLevelMap
                 npc.nextDecision = minute + rules.decisionPeriod;
             }
         }
+        CivicTick(map);
         ExchangeNews(world, map);
         Deliver(world, map);
         StoryTick(world, map, player);

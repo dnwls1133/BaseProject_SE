@@ -127,6 +127,8 @@ void WriteNpc(std::ostream& out, const WorldMonitor::Npc& n)
 {
     out << "{\"id\":" << JsonString{n.id} << ",\"name\":" << JsonString{n.name}
         << ",\"role\":" << JsonString{n.role} << ",\"goal\":" << JsonString{n.goal}
+        << ",\"social_rank\":" << JsonString{n.socialRank}
+        << ",\"occupation\":" << JsonString{n.occupation}
         << ",\"faction\":" << JsonString{n.faction} << ",\"region\":" << JsonString{n.region}
         << ",\"alive\":" << n.alive << ",\"x\":" << n.x << ",\"y\":" << n.y
         << ",\"health\":" << n.health << ",\"food_units\":" << n.food
@@ -181,7 +183,9 @@ void WriteRegion(std::ostream& out, const WorldMonitor::Region& r)
     {
         out << "null";
     }
-    out << ",\"owner\":" << JsonNullableId{r.owner} << ",\"npc_alive\":" << r.localNpc
+    out << ",\"owner\":" << JsonNullableId{r.owner}
+        << ",\"representative\":" << JsonNullableId{r.representative}
+        << ",\"npc_alive\":" << r.localNpc
         << ",\"monster_alive\":" << r.localMonsters << ",\"food_ratio\":"
         << (r.food ? std::to_string(*r.food) : "null")
         << ",\"infection_ratio\":" << (r.infection ? std::to_string(*r.infection) : "null")
@@ -322,6 +326,20 @@ std::string SerializeSnapshot(const WorldMonitor::Snapshot& s)
     WriteMonsters(out, s.monsters);
     out << ",\"campaigns\":";
     WriteArray(out, s.campaigns, WriteCampaign);
+    out << ",\"council\":{\"region\":" << JsonNullableId{s.council.region}
+        << ",\"stage\":" << s.council.stage
+        << ",\"next_meeting_minute\":" << s.council.nextMeeting
+        << ",\"deadline_minute\":" << s.council.deadline
+        << ",\"discussion_until_minute\":" << s.council.discussionUntil
+        << ",\"attendees\":";
+    WriteArray(out, s.council.attendees,
+               [](std::ostream& output, const std::string& id)
+               {
+                   output << JsonString{id};
+               });
+    out << "},\"meteor\":{\"stage\":" << s.disaster.stage << ",\"x\":" << s.disaster.x
+        << ",\"y\":" << s.disaster.y << ",\"burning_cells\":" << s.disaster.burningCells
+        << '}';
     out << ",\"economy\":{\"regions\":";
     WriteArray(out, s.markets, WriteMarket);
     out << ",\"orders\":";

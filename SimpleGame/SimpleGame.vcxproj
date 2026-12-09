@@ -206,6 +206,7 @@
     <ClCompile Include="Scene.cpp" />
     <ClCompile Include="LevelOne.cpp" />
     <ClCompile Include="LevelOneSkills.cpp" />
+    <ClCompile Include="LevelOneDisasters.cpp" />
     <ClCompile Include="SkillVisuals.cpp" />
     <ClCompile Include="LevelData.cpp" />
     <ClCompile Include="WorldSimulation.cpp" />

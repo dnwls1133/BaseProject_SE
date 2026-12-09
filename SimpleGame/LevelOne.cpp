@@ -60,6 +60,8 @@ LevelOne::LevelOne()
             DrawAtmosphere(r);
         }
     };
+    disasters.update = [this](float dt) { UpdateDisasters(dt); };
+    disasters.draw = [this](Renderer& r, ActorPass pass) { DrawDisasters(r, pass); };
     hud.draw = [this](Renderer& r, ActorPass pass)
     {
         if (pass == ActorPass::UI)
@@ -165,6 +167,7 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     std::vector<Point> nextWildernessSpawns;
     WorldSimulation nextSimulation = simulation;
     WorldSociety nextSociety = society;
+    MeteorPolicy nextMeteor;
     auto ticks = std::chrono::high_resolution_clock::now().time_since_epoch().count();
     auto seed =
         static_cast<std::uint32_t>(ticks) ^ static_cast<std::uint32_t>((expedition + 1) * 7919);
@@ -180,6 +183,7 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     try
     {
         nextContent.Load(contentRoot, worldFile, modelCache);
+        nextMeteor = LoadMeteorPolicy();
         for (const auto& enemy : nextContent.enemies)
         {
             ContentData::Require(
@@ -231,6 +235,9 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     map = std::move(nextMap);
     simulation = std::move(nextSimulation);
     society = std::move(nextSociety);
+    meteorPolicy = nextMeteor;
+    meteorState = {};
+    meteorState.timer = meteorPolicy.firstDelay;
     terrain3D.Reset(meshCache3D.Surfaces(), !society.HasConflict());
     society.ResetWildlifeTargets();
     BuildMinimapBackground();
@@ -306,6 +313,7 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     wildernessSpawns = std::move(nextWildernessSpawns);
     populationRandomState = seed ^ 0x53A92C17u;
     BuildWildernessPopulation();
+    PrepareMeteorPool();
     // Keep the teaching item on valid ground even when the authored start changes.
     for (const auto& cell : map.reachable)
     {
@@ -1777,6 +1785,10 @@ void LevelOne::BuildScene()
     atmosphere.SetTickEnabled(false);
     atmosphere.SetRenderPasses(ActorPassBit(ActorPass::Effects));
     scene.Attach(atmosphere, effects);
+    disasters.SetTickEnabled(true);
+    disasters.ClearRenderBounds();
+    disasters.SetRenderPasses(ActorPassBit(ActorPass::World) | ActorPassBit(ActorPass::Effects));
+    scene.Attach(disasters, effects);
     terrain.SetTickEnabled(false);
     hud.SetTickEnabled(false);
     minimap.SetTickEnabled(false);

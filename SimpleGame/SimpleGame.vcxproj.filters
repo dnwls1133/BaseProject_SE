@@ -106,6 +106,7 @@
     <ClCompile Include="SocietyAI.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="LevelOne.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="LevelOneSkills.cpp"><Filter>소스 파일</Filter></ClCompile>
+    <ClCompile Include="LevelOneDisasters.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="SkillVisuals.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="ModelCache.cpp"><Filter>소스 파일</Filter></ClCompile>
     <ClCompile Include="RandomLevelMap.cpp"><Filter>소스 파일</Filter></ClCompile>

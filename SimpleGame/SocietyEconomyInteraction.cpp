@@ -368,7 +368,8 @@ int WorldSociety::EconomyRepresentative(int region, int except, std::uint64_t or
         {
             continue;
         }
-        const float score = (npc.role == "merchant" ? 5.f
+        const float score = (npc.socialRank >= 2 ? 7.f
+                             : npc.role == "merchant" ? 5.f
                              : npc.role == "leader" ? 4.f
                                                     : 0.f) -
                             std::hypot(npc.x - regions[region].x, npc.y - regions[region].y) * .05f;
@@ -387,12 +388,13 @@ bool WorldSociety::CanRepresentEconomy(int index, int region, int except, std::u
     const auto& npc = npcs[index];
     const auto& life = lives[index];
     if (localDelegate &&
-        (npc.home != region || (npc.role != "merchant" && npc.role != "leader") ||
+        (npc.home != region || (npc.role != "merchant" && npc.role != "leader" &&
+                                npc.socialRank < 2) ||
          npc.windup > 0 || index == conversationNpc))
     {
         return false;
     }
-    return index != except && npc.Alive() && npc.region == region &&
+    return !HasCouncilOrder(index) && index != except && npc.Alive() && npc.region == region &&
            npc.faction == regions[region].owner && !IsHive(index) && !IsCourier(index) &&
            npc.role != "guard" && npc.action != Action::Combat && npc.action != Action::Flee &&
            npc.action != Action::Escort && npc.wildTarget < 0 && !npc.playerThreat &&

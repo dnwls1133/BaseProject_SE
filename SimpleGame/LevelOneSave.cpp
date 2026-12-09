@@ -50,7 +50,7 @@ bool LevelOne::SaveWorld(bool manual)
         std::ostringstream out;
         out.imbue(std::locale::classic());
         out << std::setprecision(std::numeric_limits<double>::max_digits10);
-        out << "version 1\nsave_schema 13\nsave_header " << std::quoted(worldFile) << ' '
+        out << "version 1\nsave_schema 14\nsave_header " << std::quoted(worldFile) << ' '
             << society.Signature() << ' ' << map.seed << ' ' << enemies.size() << '\n';
         out << "player_stats " << stats.level << ' ' << stats.experience << ' '
             << stats.totalExperience << ' ' << stats.points << ' ' << stats.strength << ' '
@@ -109,6 +109,25 @@ bool LevelOne::SaveWorld(bool manual)
                     << std::quoted(e.nextAttack > 0 ? e.type.attacks[e.nextAttack - 1].id : "-");
             }
             out << '\n';
+        }
+        out << "meteor_state " << meteorState.phase << ' ' << meteorState.timer << ' '
+            << meteorState.elapsed << ' ' << meteorState.spreadClock << ' '
+            << meteorState.damageClock << ' ' << meteorState.impact.x << ' '
+            << meteorState.impact.y << ' ' << meteorState.serial << '\n';
+        for (std::size_t index = 0; index < enemies.size(); ++index)
+        {
+            if (enemies[index].meteor)
+            {
+                out << "meteor_slot " << index << ' ' << enemies[index].meteorDormant << '\n';
+            }
+        }
+        for (const auto& fire : meteorState.fires)
+        {
+            out << "meteor_fire " << fire.x << ' ' << fire.y << ' ' << fire.remaining << '\n';
+        }
+        for (const auto& cell : meteorState.burned)
+        {
+            out << "meteor_burned " << cell.first << ' ' << cell.second << '\n';
         }
         for (const auto& d : drops)
         {
@@ -202,6 +221,9 @@ bool LevelOne::RestoreWorld(bool automatic)
         RpgStats restoredStats;
         restoredStats.rules = content.rules;
         std::vector<Enemy> restoredEnemies;
+        MeteorState restoredMeteor;
+        bool hasMeteorState = false;
+        std::set<int> restoredMeteorSlots;
         std::list<Drop> restoredDrops;
         std::array<float, 15> motion{};
         bool resolved = false;
@@ -227,7 +249,7 @@ bool LevelOne::RestoreWorld(bool automatic)
                 if (command == "save_schema")
                 {
                     Require(records.insert(command).second, "duplicate save schema");
-                    row.Integer(9, 13);
+                    row.Integer(9, 14);
                 }
                 else if (command == "save_header")
                 {
@@ -405,6 +427,52 @@ bool LevelOne::RestoreWorld(bool automatic)
                     }
                     restoredEnemies.push_back(enemy);
                 }
+                else if (command == "meteor_state")
+                {
+                    Require(!hasMeteorState, "duplicate meteor state");
+                    hasMeteorState = true;
+                    restoredMeteor.phase = row.Integer(0, 2);
+                    restoredMeteor.timer = row.Number(0, 3600);
+                    restoredMeteor.elapsed = row.Number(0, 13);
+                    restoredMeteor.spreadClock = row.Number(0, 5);
+                    restoredMeteor.damageClock = row.Number(0, 1);
+                    restoredMeteor.impact = {row.Number(0, float(map.Width - 1)),
+                                             row.Number(0, float(map.Height - 1))};
+                    restoredMeteor.serial = static_cast<std::uint32_t>(row.Unsigned(4294967295ULL));
+                }
+                else if (command == "meteor_slot")
+                {
+                    Require(hasMeteorState && !restoredEnemies.empty(),
+                            "meteor slot must follow state and enemy records");
+                    const int index = row.Integer(0, int(restoredEnemies.size()) - 1);
+                    Require(restoredMeteorSlots.insert(index).second,
+                            "duplicate meteor slot");
+                    auto& enemy = restoredEnemies[index];
+                    enemy.meteor = true;
+                    enemy.meteorDormant = row.Integer(0, 1) != 0;
+                    Require(!enemy.wilderness && (!enemy.meteorDormant || enemy.dead),
+                            "invalid meteor reserve state");
+                    enemy.SetActive(!enemy.meteorDormant);
+                }
+                else if (command == "meteor_fire" || command == "meteor_burned")
+                {
+                    Require(hasMeteorState, "missing meteor state");
+                    const int x = row.Integer(0, map.Width - 1);
+                    const int y = row.Integer(0, map.Height - 1);
+                    if (command == "meteor_fire")
+                    {
+                        Require(restoredMeteor.fires.size() < 96, "too many meteor fires");
+                        restoredMeteor.fires.push_back({x, y, row.Number(.001f, 60)});
+                    }
+                    else
+                    {
+                        Require(restoredMeteor.burned.size() < 512, "too many burned cells");
+                        Require(std::find(restoredMeteor.burned.begin(), restoredMeteor.burned.end(),
+                                          std::make_pair(x, y)) == restoredMeteor.burned.end(),
+                                "duplicate burned cell");
+                        restoredMeteor.burned.emplace_back(x, y);
+                    }
+                }
                 else if (command == "drop_state")
                 {
                     Require(restoredDrops.size() < 10000, "too many saved drops");
@@ -446,6 +514,16 @@ bool LevelOne::RestoreWorld(bool automatic)
         }
         ContentData::Require(records.count("population_random") != 0,
                              "missing population random state");
+        ContentData::Require(!hasMeteorState || restoredMeteorSlots.size() == MeteorPoolSize,
+                             "incomplete meteor creature pool");
+        std::set<std::pair<int, int>> fireCells;
+        for (const auto& fire : restoredMeteor.fires)
+        {
+            const auto cell = std::make_pair(fire.x, fire.y);
+            ContentData::Require(fireCells.insert(cell).second &&
+                std::find(restoredMeteor.burned.begin(), restoredMeteor.burned.end(), cell) !=
+                    restoredMeteor.burned.end(), "invalid meteor fire history");
+        }
         ContentData::Require(std::count_if(restoredEnemies.begin(), restoredEnemies.end(),
                                            [](const Enemy& enemy)
                                            {
@@ -517,6 +595,14 @@ bool LevelOne::RestoreWorld(bool automatic)
         stats = restoredStats;
         learnedSkills = std::move(restoredLearnedSkills);
         enemies = std::move(restoredEnemies);
+        if (hasMeteorState)
+        {
+            meteorState = std::move(restoredMeteor);
+        }
+        else
+        {
+            PrepareMeteorPool();
+        }
         populationRandomState = restoredPopulationRandom;
         drops = std::move(restoredDrops);
         numbers.clear();

@@ -73,6 +73,8 @@ class WorldSociety
         static constexpr float LeapLandingTolerance = .55f;
 
         std::string id, name, role, goal;
+        std::string occupation;
+        int socialRank = 0;
         int faction = -1, home = 0, region = 0;
         ModelId model = ModelId::Pilgrim;
         // Courage, greed, compassion, suspicion, zeal, curiosity, individuality.
@@ -226,6 +228,8 @@ class WorldSociety
         std::string id, name;
         float x = 0, y = 0;
         int owner = -1, population = 0;
+        int representative = -1;
+        bool settlement = false;
         float security = .5f, blood = .5f, hive = .2f, fear = .2f, unrest = .2f;
         float hospital = 1, storehouse = 1, wall = 1;
     };
@@ -553,6 +557,20 @@ class WorldSociety
         return playerFaction;
     }
 
+    struct Council
+    {
+        int region = -1, stage = 0;
+        std::uint64_t nextMeeting = 0, deadline = 0, discussionUntil = 0;
+        std::vector<int> attending;
+    };
+    const Council& CouncilState() const
+    {
+        return council;
+    }
+    int VillageRepresentative(int region) const;
+    bool HasCouncilOrder(int index) const;
+    static const char* CivicRankName(int rank);
+
     static const char* ActionName(Action action);
     static const char* RoleName(const std::string& role);
     static const char* QuestName(QuestKind kind);
@@ -697,6 +715,21 @@ class WorldSociety
     std::vector<Frontier> frontiers;
     float warThreshold = -60, warReserve = 2, warCost = .35f;
     std::uint64_t truceMinutes = 1440;
+    Council council;
+    Point councilPlace{-1, -1};
+    bool civicEnabled = false;
+    std::uint64_t councilPeriod = 1440, councilGathering = 1800, councilDiscussion = 12;
+    float councilQuorum = .6f, councilRadius = 6;
+    std::map<std::pair<int, int>, std::uint64_t> declarations;
+    void LoadCivic(const std::string& root);
+    void ElectRepresentatives();
+    void CivicTick(const RandomLevelMap& map);
+    bool TickCouncilActor(int index, float dt, const RandomLevelMap& map);
+    bool CouncilWarAllowed(int first, int second) const;
+    bool CivicHostility(int first, int second) const;
+    void WriteCivic(std::ostream& out) const;
+    bool ReadCivic(const std::string& command, ContentData::Row& row);
+    void FinishCivicRestore();
     void CampaignTick(WorldSimulation& world);
     bool CampaignOrder(int npc);
     bool CampaignGoal(int npc, Point& goal) const;

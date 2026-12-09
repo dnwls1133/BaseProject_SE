@@ -1,0 +1,7 @@
+version 1
+# first real-time seconds, repeat seconds after impact, visible descent seconds
+schedule 35 120 5
+# burning lifetime, spread interval, damage per second, active-cell limit
+fire 22 1.5 7 64
+# actual additional creatures per impact; bounded pool capacity is 24
+brood 10

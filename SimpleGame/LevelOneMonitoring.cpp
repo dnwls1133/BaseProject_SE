@@ -68,6 +68,10 @@ void LevelOne::PublishMonitoring(float dt)
     snapshot.playerY = player.y;
     snapshot.playerHealth = stats.health;
     snapshot.playerLevel = stats.level;
+    snapshot.disaster.stage = meteorState.phase;
+    snapshot.disaster.x = meteorState.impact.x;
+    snapshot.disaster.y = meteorState.impact.y;
+    snapshot.disaster.burningCells = meteorState.fires.size();
 
     const auto& npcs = society.Npcs();
     const auto& factions = society.Factions();
@@ -75,6 +79,19 @@ void LevelOne::PublishMonitoring(float dt)
     const auto& lives = society.LifeStates();
     const auto& places = society.LifePlaces();
     const auto& workers = society.EconomyWorkers();
+    const auto& council = society.CouncilState();
+    snapshot.council.region = OptionalId(regions, council.region);
+    snapshot.council.stage = council.stage;
+    snapshot.council.nextMeeting = council.nextMeeting;
+    snapshot.council.deadline = council.deadline;
+    snapshot.council.discussionUntil = council.discussionUntil;
+    for (int attendee : council.attending)
+    {
+        if (attendee >= 0 && attendee < static_cast<int>(npcs.size()))
+        {
+            snapshot.council.attendees.push_back(npcs[attendee].id);
+        }
+    }
     const bool hasEconomy = society.HasEconomy();
     snapshot.npcs.reserve(npcs.size());
     snapshot.regions.resize(regions.size());
@@ -88,6 +105,8 @@ void LevelOne::PublishMonitoring(float dt)
         row.id = n.id;
         row.name = n.name;
         row.role = n.role;
+        row.socialRank = society.CivicRankName(n.socialRank);
+        row.occupation = n.occupation;
         row.goal = n.goal;
         row.faction = factions[n.faction].id;
         row.region = regions[n.region].id;
@@ -199,6 +218,10 @@ void LevelOne::PublishMonitoring(float dt)
     snapshot.monsters.reserve(enemies.size());
     for (const auto& e : enemies)
     {
+        if (e.meteorDormant)
+        {
+            continue;
+        }
         snapshot.monsters.push_back({e.type.id, e.x, e.y, e.health, e.maximumHealth, !e.dead,
                                      e.targetKind, e.targetIndex, e.wilderness,
                                      e.respawnRemaining});
@@ -235,6 +258,7 @@ void LevelOne::PublishMonitoring(float dt)
         row.village = definition != content.regions.end() && definition->villageRadius > 0;
         row.residentTarget = row.village ? definition->residents : 0;
         row.owner = OptionalId(factions, region.owner);
+        row.representative = OptionalId(npcs, region.representative);
         if (state)
         {
             row.food = state->food;

@@ -37,6 +37,7 @@ void WorldSociety::Write(std::ostream& out) const
     WriteLife(out);
     WriteEconomy(out);
     WriteConflict(out);
+    WriteCivic(out);
     out << "soc_state " << minute << ' ' << serial << ' ' << randomState << ' ' << lastFactionTick
         << ' ' << nextQuestTick << ' ' << std::quoted(factionId(playerFaction)) << ' '
         << playerFood;
@@ -125,6 +126,8 @@ void WorldSociety::BeginRestore()
 {
     economyOrders.clear();
     restoreSeen.clear();
+    declarations.clear();
+    council.attending.clear();
     restoredState = false;
     restoredNpcs.assign(npcs.size(), false);
     restoredRegions.assign(regions.size(), false);
@@ -151,6 +154,10 @@ void WorldSociety::BeginRestore()
 bool WorldSociety::ReadRow(const std::string& command, ContentData::Row& row)
 {
     using ContentData::Require;
+    if (ReadCivic(command, row))
+    {
+        return true;
+    }
     if (ReadConflict(command, row))
     {
         return true;
@@ -440,6 +447,7 @@ void WorldSociety::FinishRestore(const RandomLevelMap& map)
 {
     using ContentData::Require;
     FinishConflictRestore();
+    FinishCivicRestore();
     Require(restoredState &&
                 std::all_of(restoredNpcs.begin(), restoredNpcs.end(),
                             [](bool v)

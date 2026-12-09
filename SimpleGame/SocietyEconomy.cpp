@@ -225,6 +225,18 @@ float WorldSociety::EconomyWorkScore(int npc, int place, const WorldSimulation& 
         return 0;
     }
     const auto& worker = economyWorkers[npc];
+    if (HasCouncilOrder(npc))
+    {
+        return -1000;
+    }
+    const auto& occupation = npcs[npc].occupation;
+    const auto& kind = places[place].kind;
+    if ((occupation == "농부" && kind != "farm") ||
+        (occupation == "생산 장인" && kind != "workshop" && kind != "archive") ||
+        (occupation == "운송 노동자" && kind != "warehouse" && kind != "farm"))
+    {
+        return -1000;
+    }
     if (worker.lastWork == place && minute < worker.nextWork)
     {
         return -1000;

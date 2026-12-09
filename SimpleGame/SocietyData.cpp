@@ -74,6 +74,7 @@ void WorldSociety::Load(const std::string& root, const std::string& file, const 
         Region region;
         region.id = definition.id;
         region.name = definition.name;
+        region.settlement = definition.villageRadius > 0;
         region.x = definition.x + .5f;
         region.y = definition.y + .5f;
         loaded.regions.push_back(region);
@@ -326,6 +327,7 @@ void WorldSociety::Load(const std::string& root, const std::string& file, const 
     loaded.LoadLife(root, lifeFile);
     loaded.LoadEconomy(root, economyFile);
     loaded.LoadConflict(root, conflictFile, level);
+    loaded.LoadCivic(root);
     for (const auto& definition : level.regions)
     {
         if (definition.residents > 0)

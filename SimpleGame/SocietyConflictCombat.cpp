@@ -188,7 +188,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
                                 : 0.f;
         for (int other : Nearby(n, reach))
         {
-            if (!FactionsHostile(n.faction, npcs[other].faction) ||
+            if (!CivicHostility(index, other) ||
                 !footprint.CanDamage({npcs[other].x, npcs[other].y}, map))
             {
                 continue;
@@ -221,7 +221,7 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         const auto& enemy = npcs[other];
         const float distance = std::hypot(enemy.x - n.x, enemy.y - n.y);
         const float score = distance - (other == n.target ? 1.5f : 0.f);
-        if (FactionsHostile(n.faction, enemy.faction) && score < targetScore &&
+        if (CivicHostility(index, other) && score < targetScore &&
             map.Visible(n.x, n.y, enemy.x, enemy.y))
         {
             target = other;
@@ -267,7 +267,8 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         for (int objective : conflictObjectives)
         {
             const auto& region = regions[objective];
-            if (!FactionsHostile(n.faction, region.owner))
+            if (!FactionsHostile(n.faction, region.owner) ||
+                (civicEnabled && !underOrders && !hive))
             {
                 continue;
             }
@@ -282,6 +283,11 @@ bool WorldSociety::TickConflictActor(int index, float dt, WorldSimulation& world
         if (underOrders)
         {
             goal = campaignGoal;
+        }
+        else if (civicEnabled && !hive)
+        {
+            n.action = Action::Rest;
+            return false;
         }
         // Soldiers return to ordinary needs when they are not under immediate threat.
         if (!hive && HasLife() &&

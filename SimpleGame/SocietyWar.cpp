@@ -1,5 +1,9 @@
 #include "stdafx.h"
 #include "WorldSociety.h"
+#include "ContentData.h"
+#include "RandomLevelMap.h"
+#include <iomanip>
+#include <ostream>
 #include "WorldSimulation.h"
 #include "Profiler.h"
 #include <algorithm>
@@ -289,6 +293,10 @@ void WorldSociety::CampaignTick(WorldSimulation& world)
         {
             continue;
         }
+        if (!CouncilWarAllowed(a, b))
+        {
+            continue;
+        }
         Campaign c{a, b, destination, true, minute};
         c.stageSince = minute;
         c.attackRally = {regions[factions[a].home].x, regions[factions[a].home].y};
@@ -312,6 +320,7 @@ void WorldSociety::CampaignTick(WorldSimulation& world)
         {
             *found = c;
         }
+        declarations.erase({std::min(a, b), std::max(a, b)});
         diplomacy[a][b] = std::min(diplomacy[a][b], warThreshold);
         diplomacy[b][a] = std::min(diplomacy[b][a], warThreshold);
         Record("war_declared", factions[a].id, factions[b].id, "dispute", regions[destination].id,
@@ -331,4 +340,448 @@ void WorldSociety::CampaignTick(WorldSimulation& world)
                                                    {
                                                        return c.active;
                                                    })));
+}
+
+
+const char* WorldSociety::CivicRankName(int rank)
+{
+    static const char* names[] = {"정착민", "전문인", "마을 대표", "세력 대표"};
+    return names[std::clamp(rank, 0, 3)];
+}
+
+int WorldSociety::VillageRepresentative(int region) const
+{
+    return region >= 0 && region < static_cast<int>(regions.size())
+               ? regions[region].representative : -1;
+}
+
+bool WorldSociety::HasCouncilOrder(int index) const
+{
+    return civicEnabled && council.stage > 0 &&
+           std::find(council.attending.begin(), council.attending.end(), index) !=
+               council.attending.end();
+}
+
+void WorldSociety::LoadCivic(const std::string& root)
+{
+    council.region = RegionIndex("pilgrimage");
+    if (council.region < 0 || !regions[council.region].settlement)
+    {
+        return;
+    }
+    const auto path = ContentData::Path(root, "Simulation/civic.rules");
+    std::set<std::string> seen;
+    const std::string policy = ContentData::Read(path);
+    for (unsigned char byte : policy)
+    {
+        signature = (signature ^ byte) * 16777619u;
+    }
+    ContentData::Rows(path, policy, [&](const std::string& command, ContentData::Row& row)
+    {
+        ContentData::Require(seen.insert(command).second, "duplicate civic rule");
+        if (command == "council")
+        {
+            council.region = RegionIndex(row.Word());
+            ContentData::Require(council.region >= 0 && regions[council.region].settlement,
+                                 "council requires a settlement");
+            councilPeriod = row.Integer(120, 10080);
+            councilGathering = row.Integer(120, 10080);
+            councilDiscussion = row.Integer(2, 120);
+            councilQuorum = row.Number(.25f, 1);
+            councilRadius = row.Number(3, 12);
+            council.nextMeeting = minute + row.Integer(1, 1440);
+        }
+        else
+        {
+            ContentData::Require(false, "unknown civic rule");
+        }
+    });
+    ContentData::Require(seen.count("council"), "missing civic council rule");
+    civicEnabled = true;
+    ElectRepresentatives();
+}
+
+void WorldSociety::ElectRepresentatives()
+{
+    for (auto& npc : npcs)
+    {
+        npc.socialRank = npc.role == "guard" || npc.role == "merchant" ||
+                                 npc.role == "healer" || npc.role == "scholar" ? 1 : 0;
+        if (npc.role == "refugee")
+        {
+            std::uint32_t identity = 2166136261u;
+            for (unsigned char byte : npc.id)
+            {
+                identity = (identity ^ byte) * 16777619u;
+            }
+            const int kind = static_cast<int>(identity % 3);
+            npc.occupation = kind == 0 ? "농부" : kind == 1 ? "생산 장인" : "운송 노동자";
+        }
+        else
+        {
+            npc.occupation = npc.faction == knightFaction && npc.role == "guard"
+                                 ? "감염체 토벌 기사" : RoleName(npc.role);
+        }
+    }
+    for (std::size_t region = 0; region < regions.size(); ++region)
+    {
+        auto& village = regions[region];
+        if (!village.settlement)
+        {
+            continue;
+        }
+        int representative = village.representative;
+        if (representative < 0 || !npcs[representative].Alive() ||
+            npcs[representative].home != static_cast<int>(region) ||
+            npcs[representative].faction != village.owner)
+        {
+            float best = -1e9f;
+            representative = -1;
+            for (std::size_t index = 0; index < npcs.size(); ++index)
+            {
+                const auto& npc = npcs[index];
+                if (!npc.Alive() || npc.home != static_cast<int>(region) ||
+                    npc.faction != village.owner)
+                {
+                    continue;
+                }
+                const float score = (npc.role == "leader" ? 10.f : 0.f) +
+                                    (npc.role == "scholar" ? 3.f : 0.f) +
+                                    (npc.role == "merchant" ? 2.f : 0.f) +
+                                    npc.traits[2] * 2 + npc.traits[6] + npc.health * .005f;
+                if (score > best)
+                {
+                    best = score;
+                    representative = static_cast<int>(index);
+                }
+            }
+            if (representative != village.representative)
+            {
+                Record("village_succession", village.id,
+                       representative >= 0 ? npcs[representative].id : "-",
+                       village.representative >= 0 ? npcs[village.representative].id : "-",
+                       representative >= 0 ? npcs[representative].id : "-",
+                       "생존 주민의 직책·신뢰 성향에 따라 마을 대표 승계");
+            }
+            village.representative = representative;
+        }
+        if (representative >= 0)
+        {
+            npcs[representative].socialRank = 2;
+            npcs[representative].occupation = "마을 행정·회의 대표";
+        }
+    }
+    for (const auto& faction : factions)
+    {
+        if (faction.active && faction.leader >= 0 && npcs[faction.leader].Alive())
+        {
+            npcs[faction.leader].socialRank = 3;
+            npcs[faction.leader].occupation = "세력 지휘·외교";
+        }
+    }
+}
+
+void WorldSociety::CivicTick(const RandomLevelMap& map)
+{
+    if (!civicEnabled)
+    {
+        return;
+    }
+    PROFILE_SCOPE(WarDecision);
+    if (councilPlace.x < 0)
+    {
+        const auto& region = regions[council.region];
+        float best = 1e9f;
+        for (int y = -12; y <= 12; ++y)
+        {
+            for (int x = -12; x <= 12; ++x)
+            {
+                const Point candidate{std::floor(region.x) + x + .5f,
+                                      std::floor(region.y) + y + .5f};
+                const float distance = std::hypot(candidate.x - region.x,
+                                                  candidate.y - region.y);
+                if (distance < best && map.CanStand(candidate.x, candidate.y))
+                {
+                    best = distance;
+                    councilPlace = candidate;
+                }
+            }
+        }
+        if (best == 1e9f)
+        {
+            return;
+        }
+    }
+    ElectRepresentatives();
+    for (auto declaration = declarations.begin(); declaration != declarations.end();)
+    {
+        if (declaration->second < minute)
+        {
+            declaration = declarations.erase(declaration);
+        }
+        else
+        {
+            ++declaration;
+        }
+    }
+    if (council.stage == 0 && minute >= council.nextMeeting)
+    {
+        council.attending.clear();
+        for (const auto& region : regions)
+        {
+            if (region.settlement && region.representative >= 0)
+            {
+                council.attending.push_back(region.representative);
+            }
+        }
+        for (const auto& faction : factions)
+        {
+            if (faction.active && faction.leader >= 0 && npcs[faction.leader].Alive() &&
+                std::find(council.attending.begin(), council.attending.end(), faction.leader) ==
+                    council.attending.end())
+            {
+                council.attending.push_back(faction.leader);
+            }
+        }
+        council.stage = 1;
+        council.deadline = minute + councilGathering;
+        Record("council_summoned", regions[council.region].id, "representatives", "idle",
+               std::to_string(council.attending.size()), "중앙 회의 소집·대표가 직접 이동");
+    }
+    const auto& center = regions[council.region];
+    std::vector<int> arrived;
+    for (int index : council.attending)
+    {
+        const auto& npc = npcs[index];
+        if (npc.Alive() &&
+            std::hypot(npc.x - councilPlace.x, npc.y - councilPlace.y) <= councilRadius &&
+            map.Visible(npc.x, npc.y, councilPlace.x, councilPlace.y))
+        {
+            arrived.push_back(index);
+        }
+    }
+    const int quorum = std::max(2, static_cast<int>(std::ceil(
+                                      council.attending.size() * councilQuorum)));
+    if (council.stage == 1 && static_cast<int>(arrived.size()) >= quorum)
+    {
+        council.stage = 2;
+        council.discussionUntil = minute + councilDiscussion;
+        Record("council_opened", center.id, "assembly", "gathering",
+               std::to_string(arrived.size()), "실제 도착 대표로 회의 정족수 충족");
+    }
+    if (council.stage == 2 && minute >= council.discussionUntil)
+    {
+        if (static_cast<int>(arrived.size()) < quorum)
+        {
+            council.stage = 1;
+        }
+        else
+        {
+            for (std::size_t a = 0; a < arrived.size(); ++a)
+            {
+                for (std::size_t b = a + 1; b < arrived.size(); ++b)
+                {
+                    const int first = npcs[arrived[a]].faction;
+                    const int second = npcs[arrived[b]].faction;
+                    if (first == second || !FactionsHostile(first, second))
+                    {
+                        continue;
+                    }
+                    declarations[{std::min(first, second), std::max(first, second)}] =
+                        minute + councilPeriod;
+                    Record("council_declaration", npcs[arrived[a]].id, npcs[arrived[b]].id,
+                           "dispute", "declared", "중앙 대면 회의에서 적대 세력에 선전포고");
+                }
+            }
+            council.stage = 3;
+            council.deadline = minute + councilGathering;
+            Record("council_closed", center.id, "assembly", "discussion", "return",
+                   "회의 종료·선전포고는 전쟁 판단과 병력 집결로 전달");
+        }
+    }
+    if (council.stage > 0 && minute >= council.deadline)
+    {
+        if (council.stage == 1)
+        {
+            Record("council_cancelled", center.id, "assembly", "gathering", "no_quorum",
+                   "대표 사망·이동 지연·부상으로 정족수 부족");
+        }
+        council.stage = 0;
+        council.attending.clear();
+        council.nextMeeting = minute + councilPeriod;
+    }
+}
+
+bool WorldSociety::TickCouncilActor(int index, float dt, const RandomLevelMap& map)
+{
+    if (!HasCouncilOrder(index) || councilPlace.x < 0)
+    {
+        return false;
+    }
+    auto& npc = npcs[index];
+    if (npc.health < 35 || npc.food < .5f || npc.playerThreat || npc.wildTarget >= 0 ||
+        npc.windup > 0)
+    {
+        return false;
+    }
+    const auto& destination = regions[council.stage == 3 ? npc.home : council.region];
+    Point goal = council.stage == 3 ? Point{destination.x, destination.y} : councilPlace;
+    const auto slot = std::find(council.attending.begin(), council.attending.end(), index) -
+                      council.attending.begin();
+    const float angle = static_cast<float>(slot) * 6.2831853f /
+                        std::max(1.f, static_cast<float>(council.attending.size()));
+    goal.x += std::cos(angle) * (councilRadius * .55f);
+    goal.y += std::sin(angle) * (councilRadius * .55f);
+    if (!map.CanStand(goal.x, goal.y))
+    {
+        goal = council.stage == 3 ? Point{destination.x, destination.y} : councilPlace;
+    }
+    if (council.stage == 3 && std::hypot(npc.x - goal.x, npc.y - goal.y) < 3)
+    {
+        return false;
+    }
+    npc.action = Action::Patrol;
+    npc.destination = council.stage == 3 ? npc.home : council.region;
+    if (std::hypot(npc.x - goal.x, npc.y - goal.y) > .8f)
+    {
+        MoveTo(npc, goal, dt, map);
+    }
+    npc.speech = council.stage == 2 ? "중앙 회의 · 마을의 의사를 전달 중" :
+                 council.stage == 3 ? "중앙 회의 결과를 마을로 운반 중" :
+                                      "중앙 회의장으로 이동 중";
+    npc.speechTime = 2;
+    return true;
+}
+
+bool WorldSociety::CouncilWarAllowed(int first, int second) const
+{
+    if (!civicEnabled)
+    {
+        return true;
+    }
+    const auto found = declarations.find({std::min(first, second), std::max(first, second)});
+    return found != declarations.end() && found->second >= minute;
+}
+
+void WorldSociety::WriteCivic(std::ostream& out) const
+{
+    if (!civicEnabled)
+    {
+        return;
+    }
+    out << "civic_council " << council.stage << ' ' << council.nextMeeting << ' '
+        << council.deadline << ' ' << council.discussionUntil << '\n';
+    for (int index : council.attending)
+    {
+        out << "civic_delegate " << std::quoted(npcs[index].id) << '\n';
+    }
+    for (const auto& declaration : declarations)
+    {
+        out << "civic_declaration " << std::quoted(factions[declaration.first.first].id) << ' '
+            << std::quoted(factions[declaration.first.second].id) << ' '
+            << declaration.second << '\n';
+    }
+    for (const auto& region : regions)
+    {
+        if (region.representative >= 0)
+        {
+            out << "civic_representative " << std::quoted(region.id) << ' '
+                << std::quoted(npcs[region.representative].id) << '\n';
+        }
+    }
+}
+
+bool WorldSociety::ReadCivic(const std::string& command, ContentData::Row& row)
+{
+    if (command.compare(0, 6, "civic_") != 0)
+    {
+        return false;
+    }
+    using ContentData::Require;
+    Require(civicEnabled, "unexpected civic state");
+    if (command == "civic_council")
+    {
+        Require(restoreSeen.insert(command).second, "duplicate civic council");
+        council.stage = row.Integer(0, 3);
+        council.nextMeeting = row.Unsigned();
+        council.deadline = row.Unsigned();
+        council.discussionUntil = row.Unsigned();
+    }
+    else if (command == "civic_delegate")
+    {
+        const int index = NpcIndex(row.Word());
+        Require(index >= 0 && restoreSeen.insert(command + std::to_string(index)).second,
+                "invalid/duplicate council delegate");
+        council.attending.push_back(index);
+    }
+    else if (command == "civic_declaration")
+    {
+        const int first = FactionIndex(row.Word()), second = FactionIndex(row.Word());
+        Require(first >= 0 && second >= 0 && first != second, "invalid war declaration");
+        const auto pair = std::make_pair(std::min(first, second), std::max(first, second));
+        Require(declarations.emplace(pair, row.Unsigned()).second, "duplicate war declaration");
+    }
+    else if (command == "civic_representative")
+    {
+        const int region = RegionIndex(row.Word()), npc = NpcIndex(row.Word());
+        Require(region >= 0 && npc >= 0 && regions[region].settlement && npcs[npc].home == region,
+                "invalid village representative");
+        Require(restoreSeen.insert(command + std::to_string(region)).second,
+                "duplicate village representative");
+        regions[region].representative = npc;
+    }
+    else
+    {
+        Require(false, "unknown civic state");
+    }
+    return true;
+}
+
+void WorldSociety::FinishCivicRestore()
+{
+    if (!civicEnabled)
+    {
+        return;
+    }
+    if (!restoreSeen.count("civic_council"))
+    {
+        council.stage = 0;
+        council.attending.clear();
+        council.nextMeeting = minute + 24;
+    }
+    ContentData::Require(council.stage > 0 || council.attending.empty(),
+                         "idle council has delegates");
+    ElectRepresentatives();
+}
+
+
+bool WorldSociety::CivicHostility(int first, int second) const
+{
+    const auto& attacker = npcs[first];
+    const auto& victim = npcs[second];
+    if (!FactionsHostile(attacker.faction, victim.faction))
+    {
+        return false;
+    }
+    if (!civicEnabled)
+    {
+        return true;
+    }
+    // Delegates keep safe conduct while gathering and debating. Wildlife and
+    // player attacks still use their normal damage paths.
+    if ((council.stage == 1 || council.stage == 2) &&
+        (HasCouncilOrder(first) || HasCouncilOrder(second)))
+    {
+        return false;
+    }
+    if (attacker.faction == hiveFaction || victim.faction == hiveFaction)
+    {
+        return true;
+    }
+    return std::any_of(campaigns.begin(), campaigns.end(), [&](const Campaign& campaign)
+    {
+        return campaign.active &&
+               ((campaign.attacker == attacker.faction && campaign.defender == victim.faction) ||
+                (campaign.defender == attacker.faction && campaign.attacker == victim.faction));
+    });
 }

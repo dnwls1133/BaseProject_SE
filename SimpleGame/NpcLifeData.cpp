@@ -273,6 +273,11 @@ int WorldSociety::LifeActivity(int npc) const
 
 std::string WorldSociety::LifeLabel(int npc) const
 {
+    if (HasCouncilOrder(npc))
+    {
+        return council.stage == 1 ? "중앙 회의장으로 이동" :
+               council.stage == 2 ? "마을 대표 회의" : "회의 결과 전달·귀환";
+    }
     if (IsCourier(npc))
     {
         return std::string("소식 운반 · ") + CourierDestination(npc);
