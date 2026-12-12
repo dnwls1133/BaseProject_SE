@@ -9,6 +9,7 @@
 #include <array>
 #include <list>
 #include <map>
+#include <set>
 #include <utility>
 #include "RandomLevelMap.h"
 #include "RpgStats.h"
@@ -300,6 +301,12 @@ class LevelOne
     std::vector<Enemy> enemies;
     std::list<Drop> drops;
     std::vector<Prop> props;
+    std::vector<std::size_t> shrines, waystones;
+    std::set<std::string> attuned;
+    int destination = -1;
+    void SelectWaystone();
+    void TravelToWaystone();
+    void DrawWayfinder(Renderer& renderer) const;
     std::vector<Renderer::MeshVertex> minimapOverview, minimapLocal;
     int minimapLocalX = 0, minimapLocalY = 0;
     bool minimapLocalReady = false, minimapOverviewShown = false;
@@ -345,7 +352,7 @@ class LevelOne
     void SpawnDrop(float x, float y, bool potion);
     void SpawnNumber(float x, float y, float remaining, const std::string& text, bool reward);
     float cx = 0, cy = 0, time = 0, phase = 0, movement = 0;
-    float aimX = .7071f, aimY = .7071f, facing = 1;
+    float aimX = 0, aimY = 1, facing = 1;
     float playerVisualYaw = 0;
     float playerTransitionElapsed = 0, playerTransitionDuration = 0;
     LocomotionTransition playerTransition = LocomotionTransition::None;
@@ -360,6 +367,11 @@ class LevelOne
     std::size_t nextWaterStep = 0;
     float stepTravel = 0;
     float attackTime = 0, attackCooldown = 0, hurtTime = 0;
+    static constexpr float EvadeDuration = .38f;
+    static constexpr float EvadeDelay = 1.35f;
+    float evadeTime = 0, evadeCooldown = 0;
+    void BeginEvade();
+    void AdvanceEvade(float dt);
     float attackChainTime = 0, hitReactionTime = 0;
     struct PlayerSkillCast
     {

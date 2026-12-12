@@ -29,6 +29,8 @@ detail Boss_HiveHart Resources/Detail/Boss_HiveHart.rlod
 gait Boss_HiveHart 1.3200000 2.6400000
 asset Bowl Resources/Meshes/Bowl.rmesh
 detail Bowl Resources/Detail/Bowl.rlod
+asset BroodChancel Resources/Meshes/BroodChancel.rmesh
+detail BroodChancel Resources/Detail/BroodChancel.rlod
 asset Bucket Resources/Meshes/Bucket.rmesh
 detail Bucket Resources/Detail/Bucket.rlod
 asset Cauldron Resources/Meshes/Cauldron.rmesh
@@ -39,6 +41,8 @@ asset Chest_Hinged Resources/Meshes/Chest_Hinged.rmesh
 detail Chest_Hinged Resources/Detail/Chest_Hinged.rlod
 asset Chimney Resources/Meshes/Chimney.rmesh
 detail Chimney Resources/Detail/Chimney.rlod
+asset CinderKeep Resources/Meshes/CinderKeep.rmesh
+detail CinderKeep Resources/Detail/CinderKeep.rlod
 asset ColdHearth Resources/Meshes/ColdHearth.rmesh
 detail ColdHearth Resources/Detail/ColdHearth.rlod
 asset Colony_Large Resources/Meshes/Colony_Large.rmesh
@@ -128,8 +132,9 @@ asset LevelOne_Scavenger Resources/Meshes/LevelOne_Scavenger.rmesh
 detail LevelOne_Scavenger Resources/Detail/LevelOne_Scavenger.rlod
 gait LevelOne_Scavenger 1.1333333 2.1750000
 asset LevelOne_Warden Resources/Meshes/LevelOne_Warden.rmesh
-detail LevelOne_Warden Resources/Detail/LevelOne_Warden.rlod
 gait LevelOne_Warden 1.1333333 2.1750000
+asset LevelOne_Warden_High Resources/Meshes/LevelOne_Warden_High.rmesh
+gait LevelOne_Warden_High 1.1333333 2.1750000
 asset Mycelium_Roots Resources/Meshes/Mycelium_Roots.rmesh
 detail Mycelium_Roots Resources/Detail/Mycelium_Roots.rlod
 asset Pilgrim Resources/Meshes/Pilgrim.rmesh
@@ -157,6 +162,8 @@ asset Roof_Slate_2m Resources/Meshes/Roof_Slate_2m.rmesh
 detail Roof_Slate_2m Resources/Detail/Roof_Slate_2m.rlod
 asset Roof_Wood_2m Resources/Meshes/Roof_Wood_2m.rmesh
 detail Roof_Wood_2m Resources/Detail/Roof_Wood_2m.rlod
+asset RoseRuin Resources/Meshes/RoseRuin.rmesh
+detail RoseRuin Resources/Detail/RoseRuin.rlod
 asset Rubble_Cluster Resources/Meshes/Rubble_Cluster.rmesh
 detail Rubble_Cluster Resources/Detail/Rubble_Cluster.rlod
 asset Sack Resources/Meshes/Sack.rmesh
@@ -217,6 +224,7 @@ gait Weak_StarvedHound 0.6400000 1.2800000
 asset WorkHammer Resources/Meshes/WorkHammer.rmesh
 detail WorkHammer Resources/Detail/WorkHammer.rlod
 detail_variant LevelOne_Duelist LevelOne_Duelist_High
+detail_variant LevelOne_Warden LevelOne_Warden_High
 detail_variant LevelOne_HollowThrall LevelOne_HollowThrall_High
 detail_variant LevelOne_AshWeaver LevelOne_AshWeaver_High
 detail_variant LevelOne_RibBrute LevelOne_RibBrute_High
@@ -271,15 +279,7 @@ prefab SporeMantle 180 1.0
 prefab ResearchGear 180 1.0
 prefab PurgeArmor 180 1.0
 prefab BloodChapel 180 1.0
-part BloodChapel Floor_Stone_2m 0 0 0 0 1.5 1 1.5
-part BloodChapel Wall_Stone_2m 0 0 -1.5 0 1.5 1 1
-part BloodChapel Wall_Stone_2m -1.5 0 0 90 1.5 1 1
-part BloodChapel Wall_Stone_2m 1.5 0 0 90 1.5 1 1
-part BloodChapel Wall_Doorway_2m 0 0 1.5 0 1.5 1 1
-part BloodChapel Roof_Slate_2m -0.75 2.4 0 0 0.75 1 1.5
-part BloodChapel Roof_Slate_2m 0.75 2.4 0 180 0.75 1 1.5
-part BloodChapel Chimney 1 2.1 -0.8 0 0.7 0.7 0.7
-part BloodChapel Shrine_MutantSaint 0 0 -0.5 0 0.65 0.65 0.65
+part BloodChapel RoseRuin 0 0 0 0 1 1 1
 prefab UnionStorehouse 180 1.0
 part UnionStorehouse Warehouse_Deck 0 0 0 0 1.5 1 1.5
 part UnionStorehouse Wall_Plaster_2m 0 0 -1.5 0 1.5 1 1
@@ -290,9 +290,7 @@ part UnionStorehouse Roof_Wood_2m -0.75 2.4 0 0 0.75 1 1.5
 part UnionStorehouse Roof_Wood_2m 0.75 2.4 0 180 0.75 1 1.5
 part UnionStorehouse Chimney 1 2.1 -0.8 0 0.7 0.7 0.7
 prefab MyceliumSanctum 180 1.0
-part MyceliumSanctum Colony_Large 0 0 0 0 1.6 1.6 1.6
-part MyceliumSanctum Mycelium_Roots 1 0 0 0 1 1 1
-part MyceliumSanctum Egg_Cluster -0.8 0 0.7 0 1 1 1
+part MyceliumSanctum BroodChancel 0 0 0 0 1 1 1
 prefab BloodObservatory 180 1.0
 part BloodObservatory Archive_WetSlabs 0 0 0 0 1.5 1 1.5
 part BloodObservatory Wall_Stone_2m 0 0 -1.5 0 1.5 1 1
@@ -303,14 +301,7 @@ part BloodObservatory Roof_Slate_2m -0.75 2.4 0 0 0.75 1 1.5
 part BloodObservatory Roof_Slate_2m 0.75 2.4 0 180 0.75 1 1.5
 part BloodObservatory Chimney 1 2.1 -0.8 0 0.7 0.7 0.7
 prefab PurgeBastion 180 1.0
-part PurgeBastion Floor_Stone_2m 0 0 0 0 1.5 1 1.5
-part PurgeBastion Wall_Stone_2m 0 0 -1.5 0 1.5 1 1
-part PurgeBastion Wall_Stone_2m -1.5 0 0 90 1.5 1 1
-part PurgeBastion Wall_Stone_2m 1.5 0 0 90 1.5 1 1
-part PurgeBastion Wall_Doorway_2m 0 0 1.5 0 1.5 1 1
-part PurgeBastion Roof_Slate_2m -0.75 2.4 0 0 0.75 1 1.5
-part PurgeBastion Roof_Slate_2m 0.75 2.4 0 180 0.75 1 1.5
-part PurgeBastion Chimney 1 2.1 -0.8 0 0.7 0.7 0.7
+part PurgeBastion CinderKeep 0 0 0 0 1 1 1
 prefab Bedroll 180 1.0
 part Bedroll Bed_Straw 0 0 0 0 1 1 1
 prefab MedicalCot 180 1.0

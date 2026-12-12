@@ -3,6 +3,7 @@
 #include "ContentData.h"
 #include "Platform.h"
 #include <algorithm>
+#include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -34,7 +35,10 @@ std::string LevelOne::SavePath() const
     {
         return (directory / "world.save").string();
     }
-    relative.replace_extension(".save");
+    // This map revision changes terrain and collision. Keep the previous expedition intact.
+    relative.replace_extension(relative == std::filesystem::path("Levels/level1_east_wide.world")
+                                   ? ".waystones.save"
+                                   : ".save");
     return (directory / relative).string();
 }
 
@@ -50,7 +54,7 @@ bool LevelOne::SaveWorld(bool manual)
         std::ostringstream out;
         out.imbue(std::locale::classic());
         out << std::setprecision(std::numeric_limits<double>::max_digits10);
-        out << "version 1\nsave_schema 14\nsave_header " << std::quoted(worldFile) << ' '
+        out << "version 1\nsave_schema 16\nsave_header " << std::quoted(worldFile) << ' '
             << society.Signature() << ' ' << map.seed << ' ' << enemies.size() << '\n';
         out << "player_stats " << stats.level << ' ' << stats.experience << ' '
             << stats.totalExperience << ' ' << stats.points << ' ' << stats.strength << ' '
@@ -67,6 +71,7 @@ bool LevelOne::SaveWorld(bool manual)
             out << "skill_learned " << std::quoted(entry.first) << ' ' << entry.second << '\n';
         }
         out << "player_combo " << attackStep << ' ' << attackChainTime << '\n';
+        out << "player_evade " << evadeTime << ' ' << evadeCooldown << '\n';
         if (content.maximumMana > 0)
         {
             out << "player_mana " << mana << '\n';
@@ -91,6 +96,10 @@ bool LevelOne::SaveWorld(bool manual)
             }
         }
         out << "population_random " << populationRandomState << '\n';
+        for (const auto& title : attuned)
+        {
+            out << "waystone " << std::quoted(title) << '\n';
+        }
         simulation.Write(out);
         society.Write(out);
         for (const auto& e : enemies)
@@ -224,11 +233,13 @@ bool LevelOne::RestoreWorld(bool automatic)
         MeteorState restoredMeteor;
         bool hasMeteorState = false;
         std::set<int> restoredMeteorSlots;
+        std::set<std::string> restoredWaystones;
         std::list<Drop> restoredDrops;
         std::array<float, 15> motion{};
         bool resolved = false;
         int restoredAttackStep = 0;
         float restoredAttackChain = 0;
+        float restoredEvade = 0, restoredEvadeCooldown = 0;
         float restoredMana = -1;
         float restoredWardTime = 0, restoredWardReduction = 0;
         int restoredSkillPage = 0;
@@ -249,7 +260,18 @@ bool LevelOne::RestoreWorld(bool automatic)
                 if (command == "save_schema")
                 {
                     Require(records.insert(command).second, "duplicate save schema");
-                    row.Integer(9, 14);
+                    row.Integer(9, 16);
+                }
+                else if (command == "waystone")
+                {
+                    const auto title = row.Word();
+                    const bool known = std::any_of(waystones.begin(), waystones.end(),
+                                                   [&](std::size_t index)
+                                                   {
+                                                       return props[index].title == title;
+                                                   });
+                    Require(known && !title.empty() && restoredWaystones.insert(title).second,
+                            "unknown or duplicate waystone");
                 }
                 else if (command == "save_header")
                 {
@@ -311,6 +333,12 @@ bool LevelOne::RestoreWorld(bool automatic)
                     Require(!id.empty(), "empty learned skill ID");
                     Require(restoredLearnedSkills.emplace(id, row.Integer(0, 1000000)).second,
                             "duplicate learned skill");
+                }
+                else if (command == "player_evade")
+                {
+                    Require(records.insert(command).second, "duplicate evade state");
+                    restoredEvade = row.Number(0, EvadeDuration);
+                    restoredEvadeCooldown = row.Number(restoredEvade, EvadeDelay);
                 }
                 else if (command == "player_combo")
                 {
@@ -582,6 +610,12 @@ bool LevelOne::RestoreWorld(bool automatic)
                                            });
             ContentData::Require(known, "unknown learned skill");
         }
+        if (restoredEvade > 0)
+        {
+            ContentData::Require(motion[10] == 0 && restoredCast.remaining == 0 &&
+                                     std::abs(std::hypot(motion[8], motion[9]) - 1) < .001f,
+                                 "invalid evade motion");
+        }
         // All saved records are validated before replacing the live scene.
         autosaveAllowed = false;
         if (!Generate(seed))
@@ -594,6 +628,7 @@ bool LevelOne::RestoreWorld(bool automatic)
         society = std::move(restoredSociety);
         stats = restoredStats;
         learnedSkills = std::move(restoredLearnedSkills);
+        attuned = std::move(restoredWaystones);
         enemies = std::move(restoredEnemies);
         if (hasMeteorState)
         {
@@ -625,6 +660,8 @@ bool LevelOne::RestoreWorld(bool automatic)
         attackAimY = motion[14];
         attackResolved = resolved;
         ResetPlayerMotion();
+        evadeTime = restoredEvade;
+        evadeCooldown = restoredEvadeCooldown;
         attackStep = restoredAttackStep;
         attackChainTime = restoredAttackChain;
         if (restoredMana >= 0)

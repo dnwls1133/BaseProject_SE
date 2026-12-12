@@ -137,7 +137,10 @@ struct Camera3D
 {
     Vec3 target, eye;
     Mat4 viewProjection;
-    float pixelsPerUnit = 42;
+    // North is -Z, as on the atlas. Keep the ground and sprite bases in sync.
+    static constexpr float Elevation = .94f;
+    float pixelsPerUnit = 48;
+    float daylight = 1, twilight = 0;
     int width = 1, height = 1;
 
     void Update(Vec3 focus, int w, int h)
@@ -145,7 +148,8 @@ struct Camera3D
         target = focus;
         width = std::max(1, w);
         height = std::max(1, h);
-        eye = target + Vec3{32, 36, 32};
+        pixelsPerUnit = std::clamp(height / 17.f, 42.f, 66.f);
+        eye = target + Vec3{0, 64 * std::sin(Elevation), 64 * std::cos(Elevation)};
         viewProjection = Mat4::Ortho(width / pixelsPerUnit, height / pixelsPerUnit, .1f, 160) *
                          Mat4::LookAt(eye, target);
     }

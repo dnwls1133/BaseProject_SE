@@ -26,6 +26,7 @@ DETAIL_MIN_TRIANGLES = 5000
 DETAIL_GENERATOR = 'interior-centroids-v1'
 DETAIL_VARIANTS = {
     'LevelOne_Duelist': 'LevelOne_Duelist_High',
+    'LevelOne_Warden': 'LevelOne_Warden_High',
     'LevelOne_HollowThrall': 'LevelOne_HollowThrall_High',
     'LevelOne_AshWeaver': 'LevelOne_AshWeaver_High',
     'LevelOne_RibBrute': 'LevelOne_RibBrute_High',
@@ -371,7 +372,15 @@ def main():
         palette.append('surface '+name+' '+' '.join(paths))
     (out/'surfaces.catalog').write_text('\n'.join(palette)+'\n',encoding='utf-8')
     files={p.stem:p for p in RESOURCE.rglob('*.glb') if 'Modules' not in p.parts and
+           'Topdown' not in p.parts and 'Frontier' not in p.parts and
            p.stem not in ['Settlement_Assembly_Example']}
+    # Apply the authored set as a unit, independent of filesystem traversal order.
+    landmarks = {'BloodChapel': 'RoseRuin', 'PurgeBastion': 'CinderKeep',
+                 'MyceliumSanctum': 'BroodChancel'}
+    frontier = [*DETAIL_VARIANTS, *DETAIL_VARIANTS.values(), *landmarks.values(),
+                'LevelOne_Healer', 'LevelOne_Scavenger', 'LevelOne_Body_7H', 'LevelOne_Pilgrim']
+    for name in frontier:
+        files[name] = RESOURCE / 'Frontier' / (name + '.glb')
     # Catalog excludes source lineup/library files; only independent runtime GLBs enter the pack.
     aliases={
       'Pilgrim':('Pilgrim',1.15),'Infected':('LevelOne_HollowThrall',1.),
@@ -484,16 +493,13 @@ def main():
         if alias in empty:
             continue
         if alias in buildings:
-            if alias=='MyceliumSanctum':
-                part('Colony_Large',sx=1.6,sy=1.6,sz=1.6)
-                part('Mycelium_Roots',1,0,0)
-                part('Egg_Cluster',-.8,0,.7)
+            if alias in landmarks:
+                part(landmarks[alias])
             else:
                 floor = {'UnionStorehouse': 'Warehouse_Deck',
                          'BloodObservatory': 'Archive_WetSlabs'}.get(alias, 'Floor_Stone_2m')
                 part(floor,sx=1.5,sz=1.5)
-                stone_walls = {'PurgeBastion', 'BloodChapel', 'BloodObservatory'}
-                wall = 'Wall_Stone_2m' if alias in stone_walls else 'Wall_Plaster_2m'
+                wall = 'Wall_Stone_2m' if alias == 'BloodObservatory' else 'Wall_Plaster_2m'
                 for x,z,yaw in [(0,-1.5,0),(-1.5,0,90),(1.5,0,90)]:
                     part('Archive_WetWindow' if alias=='BloodObservatory' and x else wall,
                          x,0,z,yaw,sx=1.5)
@@ -502,8 +508,6 @@ def main():
                     part('Roof_Slate_2m' if alias!='UnionStorehouse' else 'Roof_Wood_2m',
                          x,2.4,0,yaw,sx=.75,sz=1.5)
                 part('Chimney',1,2.1,-.8,sx=.7,sy=.7,sz=.7)
-                if alias=='BloodChapel':
-                    part('Shrine_MutantSaint',0,0,-.5,sx=.65,sy=.65,sz=.65)
             continue
         if alias not in aliases:
             raise ValueError('unmapped active model alias '+alias)

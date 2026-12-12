@@ -157,7 +157,7 @@ void LevelOne::ResetPlayerSkills()
 void LevelOne::TryPlayerSkill(int slot)
 {
     const auto& skill = content.playerSkills[slot];
-    if (skill.id.empty() || playerCast.slot >= 0 || attackTime > 0)
+    if (skill.id.empty() || playerCast.slot >= 0 || attackTime > 0 || evadeTime > 0)
     {
         return;
     }
@@ -593,34 +593,35 @@ void LevelOne::DrawPlayerSkillHud(Renderer& r) const
     constexpr int perPage = LevelData::PlayerSkillsPerPage;
     const int first = skillPage * perPage;
     const float width = std::min(r.Width() - 36.f, float(perPage) * 143 + 12);
-    const float top = r.Height() - (skillTreeShown ? 257.f : 217.f);
+    const float top = r.Height() - 137.f;
+    const float left = (r.Width() - width) * .5f;
     if (skillTreeShown)
     {
-        r.Panel(18, top - 48, width, 44);
-        r.Text(26, top - 31, "기술 트리 · 남은 포인트 " +
+        r.Panel(left, top - 48, width, 44);
+        r.Text(left + 8, top - 31, "기술 트리 · 남은 포인트 " +
                    std::to_string(AvailableSkillPoints()) + " · 1~6 습득 · T 닫기",
                Color(.96f, .81f, .53f), 13);
-        r.Text(26, top - 13, "각 열은 성장 가지 · 다음 단계는 선행 기술 3회 사용 · 습득 비용 1",
+        r.Text(left + 8, top - 13, "각 열은 성장 가지 · 다음 단계는 선행 기술 3회 사용 · 습득 비용 1",
                Color(.77f, .80f, .80f), 12);
     }
     const float step = (width - 14) / perPage;
     const Color ink(.94f, .92f, .86f), muted(.72f, .75f, .73f), blue(.52f, .70f, 1.f);
-    r.Panel(18, top, width, 81);
+    r.Panel(left, top, width, 81);
     const std::string label = "마력 " + std::to_string(static_cast<int>(mana)) + " / " +
                               std::to_string(content.maximumMana);
-    r.Text(26, top + 20, label, blue, 13);
+    r.Text(left + 8, top + 20, label, blue, 13);
     const std::string page = "[T] 트리 · [ ] 기술 " + std::to_string(skillPage + 1) + " / " +
                              std::to_string(skillPageCount);
-    const float pageX = 18 + width - 10.f - r.TextWidth(page, 13);
+    const float pageX = left + width - 10.f - r.TextWidth(page, 13);
     r.Text(pageX, top + 20, page, muted, 13);
-    const float barX = 38 + r.TextWidth(label, 13);
+    const float barX = left + 20 + r.TextWidth(label, 13);
     const float barWidth = std::max(0.f, pageX - 10 - barX);
     r.Rect(barX, top + 12, barWidth, 5, Color(.13f, .17f, .26f));
     if (content.maximumMana > 0)
     {
         r.Rect(barX, top + 12, barWidth * mana / content.maximumMana, 5, blue);
     }
-    float x = 25;
+    float x = left + 7;
     for (int local = 0; local < perPage; ++local)
     {
         const int slot = first + local;

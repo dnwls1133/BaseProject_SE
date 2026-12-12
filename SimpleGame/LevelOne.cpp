@@ -122,6 +122,11 @@ bool LevelOne::Start(const std::string& dataDirectory, const std::string& levelF
         modelCache.Initialize(dataDirectory);
         meshCache3D.Load(dataDirectory);
         playerCombatModel = meshCache3D.Find("ResourceDuelist");
+        for (const char* clip : {"EvadeStep", "BrakeStep"})
+        {
+            ContentData::Require(meshCache3D.HasClip(playerCombatModel, clip),
+                                 std::string("Missing player motion: ") + clip);
+        }
         for (const char* clip : PlayerAttackClips)
         {
             ContentData::Require(meshCache3D.HasClip(playerCombatModel, clip),
@@ -129,6 +134,7 @@ bool LevelOne::Start(const std::string& dataDirectory, const std::string& levelF
         }
         contentRoot = dataDirectory;
         worldFile = entry;
+        attuned.clear();
         if (!Generate())
         {
             return false;
@@ -251,6 +257,9 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
     enemies.clear();
     drops.clear();
     props.clear();
+    shrines.clear();
+    waystones.clear();
+    destination = -1;
     numbers.clear();
     attackTime = attackCooldown = hurtTime = 0;
     phase = movement = 0;
@@ -334,6 +343,14 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
         prop.light = placement.light;
         prop.title = placement.title;
         prop.note = placement.note;
+        if (type.role == "shrine")
+        {
+            shrines.push_back(props.size() - 1);
+            if (!prop.title.empty())
+            {
+                waystones.push_back(props.size() - 1);
+            }
+        }
         prop.mesh3D = meshCache3D.PropModel(prop.type.id, int(prop.model));
         prop.placedParts =
             meshCache3D.Place(prop.mesh3D, {prop.x, Terrain3D::Height(prop.x, prop.y), prop.y},
@@ -351,6 +368,22 @@ bool LevelOne::Generate(std::uint32_t fixedSeed)
         if (!prop.note.empty())
         {
             prop.SetRenderPasses(prop.RenderPasses() | ActorPassBit(ActorPass::Overlay));
+        }
+    }
+    for (auto it = attuned.begin(); it != attuned.end();)
+    {
+        const bool present = std::any_of(waystones.begin(), waystones.end(),
+                                         [&](std::size_t index)
+                                         {
+                                             return props[index].title == *it;
+                                         });
+        if (present)
+        {
+            ++it;
+        }
+        else
+        {
+            it = attuned.erase(it);
         }
     }
     CreateCitizens();
@@ -434,6 +467,11 @@ void LevelOne::Key(unsigned char key, bool down)
         }
         return;
     }
+    if (key == 'c' && !skillTreeShown)
+    {
+        BeginEvade();
+        return;
+    }
     if (key == 't')
     {
         skillTreeShown = !skillTreeShown;
@@ -459,7 +497,15 @@ void LevelOne::Key(unsigned char key, bool down)
         }
         return;
     }
-    if (key == 'e')
+    if (key == 'g' && !skillTreeShown)
+    {
+        SelectWaystone();
+    }
+    else if (key == 'v' && !skillTreeShown)
+    {
+        TravelToWaystone();
+    }
+    else if (key == 'e')
     {
         Interact();
     }
@@ -607,7 +653,8 @@ void LevelOne::StrikeEnemy(Enemy& enemy, int power)
 
 bool LevelOne::DamagePlayer(int power)
 {
-    if (power <= 0 || hurtTime > 0 || stats.health <= 0)
+    const bool evading = evadeTime > .12f && evadeTime < .33f;
+    if (power <= 0 || hurtTime > 0 || stats.health <= 0 || evading)
     {
         return false;
     }
@@ -618,6 +665,7 @@ bool LevelOne::DamagePlayer(int power)
     if (stats.health == 0)
     {
         playerCast = {};
+        evadeTime = 0;
         wardTime = wardReduction = 0;
     }
     hurtTime = stats.rules.invulnerability;
@@ -673,13 +721,13 @@ void LevelOne::Interact()
             recordDistance = distance;
         }
     }
-    if (record)
+    if (record && record->type.role != "shrine")
     {
         Notify(record->title + " · " + record->note);
         noticeTime = 12;
         return;
     }
-    const Prop* shrine = FindShrine();
+    const Prop* shrine = record ? record : FindShrine();
     if (shrine && std::hypot(player.x - shrine->x, player.y - shrine->y) <= 3)
     {
         stats.health = stats.MaximumHealth();
@@ -693,6 +741,12 @@ void LevelOne::Interact()
         else
         {
             Notify("제단에서 체력을 회복했습니다. [R] 새 사냥터 생성");
+        }
+        if (record)
+        {
+            const bool first = attuned.insert(shrine->title).second;
+            Notify(shrine->title + (first ? " 개방 · " : " · ") + shrine->note + "\n" + notice);
+            noticeTime = 7;
         }
     }
 }
@@ -713,9 +767,10 @@ const LevelOne::Prop* LevelOne::FindShrine() const
 {
     const Prop* nearest = nullptr;
     float best = 1000000.f;
-    for (const auto& prop : props)
+    for (const std::size_t index : shrines)
     {
-        if (prop.IsActive() && prop.type.role == "shrine")
+        const auto& prop = props[index];
+        if (prop.IsActive())
         {
             float distance = std::hypot(prop.x - player.x, prop.y - player.y);
             if (distance < best)
@@ -726,6 +781,155 @@ const LevelOne::Prop* LevelOne::FindShrine() const
         }
     }
     return nearest;
+}
+
+void LevelOne::SelectWaystone()
+{
+    if (waystones.empty())
+    {
+        return;
+    }
+    if (destination < 0)
+    {
+        std::stable_sort(waystones.begin(), waystones.end(),
+                         [&](std::size_t a, std::size_t b)
+                         {
+                             return std::hypot(props[a].x - player.x, props[a].y - player.y) <
+                                    std::hypot(props[b].x - player.x, props[b].y - player.y);
+                         });
+    }
+    if (++destination >= int(waystones.size()))
+    {
+        destination = -1;
+    }
+}
+
+void LevelOne::TravelToWaystone()
+{
+    if (destination < 0)
+    {
+        Notify("[G]로 목적지를 먼저 선택하세요.");
+        return;
+    }
+    const auto& target = props[waystones[destination]];
+    const Prop* source = nullptr;
+    float closest = LoreReadDistance;
+    for (const auto index : waystones)
+    {
+        const auto& stone = props[index];
+        const float distance = std::hypot(player.x - stone.x, player.y - stone.y);
+        if (distance <= closest && stone.IsActive() && attuned.count(stone.title) &&
+            CanRead(stone, distance))
+        {
+            source = &stone;
+            closest = distance;
+        }
+    }
+    if (!source)
+    {
+        Notify("개방한 제단 옆에서만 이동할 수 있습니다.");
+        return;
+    }
+    if (source == &target || !target.IsActive() || !attuned.count(target.title))
+    {
+        Notify("직접 찾아가 [E]로 개방한 다른 제단을 선택하세요.");
+        return;
+    }
+    if (attackTime > 0 || hurtTime > 0 || playerCast.slot >= 0 || attackCooldown > 0 ||
+        evadeTime > 0)
+    {
+        Notify("전투 동작이 끝난 뒤 이동하세요.");
+        return;
+    }
+    const auto nearby = [&](float x, float y)
+    {
+        return std::hypot(player.x - x, player.y - y) < 6 ||
+               std::hypot(target.x - x, target.y - y) < 6;
+    };
+    for (const auto& enemy : enemies)
+    {
+        if (enemy.IsActive() && !enemy.dead && !enemy.meteorDormant && nearby(enemy.x, enemy.y))
+        {
+            Notify("제단 주변에 괴물이 있습니다.");
+            return;
+        }
+    }
+    for (int i = 0; i < int(society.Npcs().size()); ++i)
+    {
+        const auto& npc = society.Npcs()[i];
+        if (npc.Alive() && society.IsHive(i) && nearby(npc.x, npc.y))
+        {
+            Notify("군체가 제단을 위협하고 있습니다.");
+            return;
+        }
+    }
+    for (const auto& fire : meteorState.fires)
+    {
+        if (nearby(fire.x + .5f, fire.y + .5f))
+        {
+            Notify("제단 주변이 불타고 있습니다.");
+            return;
+        }
+    }
+    if (!map.CanStand(target.x, target.y))
+    {
+        Notify("도착 지점이 막혀 있습니다.");
+        return;
+    }
+    player.SetPosition(target.x, target.y);
+    cx = player.x;
+    cy = player.y;
+    movement = 0;
+    focusedNpc = -1;
+    ResetPlayerMotion();
+    Notify(target.title + " 도착 · " + target.note);
+    Profile::Event("waystone_travel", target.title);
+    destination = -1;
+}
+
+void LevelOne::DrawWayfinder(Renderer& r) const
+{
+    if (waystones.empty() || skillTreeShown)
+    {
+        return;
+    }
+    const Color amber(.98f, .79f, .48f), teal(.5f, .92f, .86f);
+    const float x = (348 + minimap.x) * .5f;
+    const std::string count = std::to_string(attuned.size()) + "/" +
+                              std::to_string(waystones.size());
+    std::string label = "기억의 제단  " + count + "   [G] 길 찾기";
+    Color tint = amber;
+    if (destination >= 0)
+    {
+        const auto& target = props[waystones[destination]];
+        const float dx = target.x - player.x, dy = target.y - player.y;
+        const int sector = int(std::floor(std::atan2(dy, dx) * 4 / Pi + 8.5f)) % 8;
+        static constexpr const char* directions[] = {"동", "남동", "남", "남서",
+                                                      "서", "북서", "북", "북동"};
+        const bool open = attuned.count(target.title) != 0;
+        tint = open ? teal : amber;
+        const float distance = std::hypot(dx, dy);
+        if (distance <= LoreReadDistance)
+        {
+            label = target.title + (open ? "   [G] 다음 제단" : "   [E] 개방");
+        }
+        else
+        {
+            label = target.title + "   " + directions[sector] + " " +
+                    std::to_string(int(distance)) + (open ? "   [V] 이동" : "   미개방");
+        }
+    }
+    const float width = r.TextWidth(label, 16);
+    if (width + 40 <= minimap.x - 348)
+    {
+        r.Panel(x - width * .5f - 14, 16, width + 28, 34);
+        r.Text(x - width * .5f, 39, label, tint, 16);
+    }
+    else if (destination >= 0 && width + 48 < r.Width())
+    {
+        r.Panel(18, 124, width + 28, 32);
+        r.Text(32, 146, label, tint, 16);
+    }
 }
 
 void LevelOne::Update(float dt)
@@ -812,8 +1016,11 @@ void LevelOne::Render(Renderer& r)
     minimapGroup->SetClipRect(
         {minimap.x, minimap.y, minimap.x + MinimapWidth, minimap.y + MinimapHeight});
     camera3D.Update({cx, Terrain3D::Height(cx, cy) + .6f, cy}, r.Width(), r.Height());
+    const float sun = std::sin((float(simulation.Minute() % 1440) - 360) * Pi / 720);
+    camera3D.daylight = std::clamp(.5f + sun * .85f, 0.f, 1.f);
+    camera3D.twilight = std::max(0.f, 1.f - std::abs(sun) * 2.8f);
     r.UseWorld3D(camera3D);
-    scene.Render(r, time, {(cx - cy) * 32 - r.Width() * .5f, (cx + cy) * 16 - r.Height() * .5f});
+    scene.Render(r, time, {0, 0});
 }
 
 void LevelOne::DrawGround(Renderer& r)
@@ -869,8 +1076,7 @@ void LevelOne::DrawGroundRing(Renderer& r, Point center, float radius, Color col
 
 Mat4 LevelOne::ViewEffectQuad(Vec3 position, float width, float height, float roll) const
 {
-    const Vec3 view = camera3D.eye - camera3D.target;
-    return Mat4::Translation(position) * Mat4::Rotation({0, 1, 0}, std::atan2(view.x, view.z)) *
+    return Mat4::Translation(position) * Mat4::Rotation({1, 0, 0}, -Camera3D::Elevation) *
            Mat4::Rotation({0, 0, 1}, roll) * Mat4::Scale({width, height, 1});
 }
 
@@ -893,11 +1099,19 @@ void LevelOne::DrawPlayer(Renderer& r, ActorPass pass)
         pose.transitionPhase = std::clamp(playerTransitionElapsed / playerTransitionDuration,
                                           0.f, 1.f);
     }
-    if (playerCast.slot >= 0)
+    if (evadeTime > 0)
+    {
+        pose.actionClip = "EvadeStep";
+        pose.actionPhase = 1 - evadeTime / EvadeDuration;
+        pose.transition = LocomotionTransition::None;
+    }
+    else if (playerCast.slot >= 0)
     {
         const auto& skill = content.playerSkills[playerCast.slot];
         const float elapsed = skill.Duration() - playerCast.remaining;
-        const float contact = skill.clip.compare(0, 7, "Pilgrim") == 0 ? 19.f / 31.f : .5f;
+        const bool melee = skill.clip.compare(0, 7, "Pilgrim") == 0 ||
+                           skill.clip == "RitePierce" || skill.clip == "RiteDash";
+        const float contact = melee ? 19.f / 31.f : .5f;
         pose.actionClip = skill.clip.c_str();
         pose.actionPhase = elapsed < skill.windup
                                ? contact * elapsed / skill.windup
@@ -925,6 +1139,15 @@ void LevelOne::DrawPlayer(Renderer& r, ActorPass pass)
         pose.actionClip = "Hit";
         pose.actionPhase = 1 - hitReactionTime / PlayerHitDuration;
     }
+    else if (pose.transition == LocomotionTransition::StopRun)
+    {
+        pose.actionClip = "BrakeStep";
+        pose.actionPhase = pose.transitionPhase;
+    }
+    const Color ring = evadeTime > .12f && evadeTime < .33f
+                           ? Color(.39f, 1.19f, 1.21f, .79f)
+                           : Color(.98f, .76f, .38f, .42f);
+    DrawGroundRing(r, {player.x, player.y}, .52f, ring, 1, .05f);
     meshCache3D.Draw(
         r, playerCombatModel, {player.x, Terrain3D::Height(player.x, player.y), player.y},
         attackTime > 0 ? std::atan2(-attackAimX, -attackAimY) : playerVisualYaw, 1, pose);
@@ -1325,8 +1548,9 @@ void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
     }
     Color tint(1, 1, 1);
     Point p = Project(prop.x, prop.y, 0, r), hero = Project(player.x, player.y, 45, r);
-    if (prop.type.tall && prop.Depth() > player.Depth() &&
-        std::abs(hero.x - p.x) < 60 * prop.scale && hero.y < p.y && hero.y > p.y - 180 * prop.scale)
+    if (prop.type.tall && prop.y >= player.y && hero.y < p.y &&
+        std::abs(hero.x - p.x) < prop.bounds3DMax.x * camera3D.pixelsPerUnit + 16 &&
+        hero.y > Project(prop.x, prop.y, prop.bounds3DMax.y * 42, r).y - 20)
     {
         tint.a = .30f;
     }
@@ -1341,7 +1565,19 @@ void LevelOne::DrawProp(Renderer& r, const Prop& prop, ActorPass pass)
         meshCache3D.Draw(r, prop.mesh3D, {prop.x, Terrain3D::Height(prop.x, prop.y), prop.y},
                          prop.facing < 0 ? 3.14159f : 0, prop.scale, pose, tint);
     }
-    if (prop.light.a > 0 || prop.type.role == "brazier" || prop.type.role == "shrine")
+    if (prop.type.role == "shrine" && !prop.title.empty())
+    {
+        const bool open = attuned.count(prop.title) != 0;
+        const Color light = open ? Color(.32f, 1.24f, 1.19f) : Color(1.5f, .85f, .32f);
+        const Vec3 base{prop.x, Terrain3D::Height(prop.x, prop.y), prop.y};
+        r.Light3D(base + Vec3{0, 1.6f, 0}, light);
+        DrawGroundRing(r, {prop.x, prop.y}, 1.12f, Color(light.r, light.g, light.b, .42f),
+                       1, .045f);
+        const float pulse = .54f + .09f * std::sin(time * 2.4f);
+        r.Effect3D(WorldEffect::Flare, ViewEffectQuad(base + Vec3{0, 2.1f, 0}, pulse, pulse),
+                   Color(light.r, light.g, light.b, .82f));
+    }
+    else if (prop.light.a > 0 || prop.type.role == "brazier" || prop.type.role == "shrine")
     {
         r.Light3D({prop.x, Terrain3D::Height(prop.x, prop.y) + 1.8f, prop.y},
                   prop.light.a > 0 ? prop.light : Color(1.5f, .45f, .12f));
@@ -1369,7 +1605,13 @@ void LevelOne::DrawUI(Renderer& r)
 {
     const Color ink(.93f, .92f, .85f), muted(.75f, .78f, .73f), gold(.89f, .74f, .48f);
     r.Panel(18, 16, 330, 107);
+    r.Rect(18, 27, 3, 26, Color(.79f, .30f, .19f));
     r.Text(32, 45, map.RegionName(int(player.x), int(player.y)), gold, 21);
+    const auto minute = simulation.Minute();
+    const auto clockLabel = std::to_string(minute / 1440 + 1) + "일  " +
+                            std::to_string(minute / 60 % 24) + (minute % 60 < 10 ? ":0" : ":") +
+                            std::to_string(minute % 60);
+    r.Text(330 - r.TextWidth(clockLabel, 14), 44, clockLabel, muted, 14);
     r.Text(32, 73,
            "Lv." + std::to_string(stats.level) + "  체력 " + std::to_string(stats.health) + " / " +
                std::to_string(stats.MaximumHealth()),
@@ -1380,37 +1622,53 @@ void LevelOne::DrawUI(Renderer& r)
         r.Text(std::min(330.f, r.Width() - 12.f) - r.TextWidth(position, 14), 73, position, gold, 14);
     }
     r.Rect(32, 84, 298, 10, Color(.13f, .07f, .07f));
-    r.Rect(32, 84, 298.f * stats.health / stats.MaximumHealth(), 10, Color(.68f, .16f, .19f));
+    const float healthWidth = 298.f * std::max(0, stats.health) / stats.MaximumHealth();
+    r.Rect(32, 84, healthWidth, 10, Color(.63f, .105f, .14f));
+    r.Rect(32, 84, healthWidth, 2, Color(.97f, .42f, .28f));
+    for (int segment = 1; segment < 10; ++segment)
+    {
+        r.Rect(32 + 29.8f * segment, 84, 1, 10, Color(.08f, .04f, .04f, .5f));
+    }
     const float experience = stats.level >= stats.rules.maximumLevel
                                  ? 1.f
                                  : float(stats.experience) / stats.RequiredExperience();
     r.Rect(32, 104, 298, 4, Color(.12f, .13f, .12f));
     r.Rect(32, 104, 298 * experience, 4, gold);
+    r.Rect(32, 113, 298 * (1 - evadeCooldown / EvadeDelay), 3, Color(.43f, .8f, .78f));
+    if (minimap.IsVisible())
+    {
+        r.Text(264, 73, evadeCooldown > 0 ? "회복 중" : "C 회피", muted, 14);
+    }
     if (talkingNpc >= 0 || journalOpen || paused || statPanel || stats.health <= 0)
     {
         return;
     }
     DrawPlayerSkillHud(r);
+    DrawWayfinder(r);
     if (noticeTime > 0)
     {
         const float available = minimap.IsVisible() ? minimap.x - 30 : r.Width() - 36.f;
         const float width = std::min(620.f, available);
-        r.Panel(18, 136, width, 92);
-        r.WrappedText(32, 164, width - 28, notice, ink, 18);
+        const float top = destination >= 0 && r.Width() < 900 ? 162.f : 132.f;
+        r.Panel(18, top, width, 84);
+        r.WrappedText(32, top + 24, width - 28, notice, ink, 16);
     }
-    const auto minute = simulation.Minute();
-    r.Text(26, r.Height() - 112.f,
-           "세계 " + std::to_string(minute / 1440 + 1) + "일 " + std::to_string(minute / 60 % 24) +
-               "시 · J 주민과 세력 기록",
-           muted, 17);
-    r.Panel(18, r.Height() - 96.f, r.Width() - 36.f, 78);
-    r.Text(32, r.Height() - 67.f, "WASD 이동 · Space 공격 · E 상호작용 · F 대화 · Q 회복 · Tab 능력치",
-           ink, 18);
-    r.Text(32, r.Height() - 37.f,
-           "회복약 " + std::to_string(stats.potions) + " · 파편 " +
-               std::to_string(stats.fragments) + " · 능력치 포인트 " +
-               std::to_string(stats.points) + " · K 저장 / L 불러오기",
-           gold, 17);
+    const float strip = std::min(870.f, r.Width() - 36.f);
+    const float left = (r.Width() - strip) * .5f;
+    r.Panel(left, r.Height() - 52.f, strip, 38);
+    const std::string stock = "Q 회복약 " + std::to_string(stats.potions) + "   파편 " +
+                              std::to_string(stats.fragments) + "   Tab 능력치 " +
+                              std::to_string(stats.points);
+    r.Text(left + 12, r.Height() - 27.f, stock, gold, 15);
+    const std::string controls = strip >= 780
+                                     ? "WASD 이동   Space 공격   E 조사   F 대화   J 기록   "
+                                       "K 저장   L 불러오기"
+                                     : "E 조사   F 대화   J 기록";
+    const float right = left + strip - r.TextWidth(controls, 14) - 12;
+    if (right > left + 24 + r.TextWidth(stock, 15))
+    {
+        r.Text(right, r.Height() - 27.f, controls, muted, 14);
+    }
 }
 
 namespace
@@ -1579,6 +1837,27 @@ void LevelOne::DrawMinimap(Renderer& r)
             dot(shrine->x, shrine->y, 3.f, Color(.33f, .93f, .87f));
         }
     }
+    for (int i = 0; i < int(waystones.size()); ++i)
+    {
+        const auto& stone = props[waystones[i]];
+        const Color tint = attuned.count(stone.title) ? Color(.27f, 1.f, .88f)
+                                                     : Color(.94f, .64f, .32f);
+        dot(stone.x, stone.y, 2.5f, dark);
+        dot(stone.x, stone.y, 1.6f, tint);
+    }
+    if (destination >= 0)
+    {
+        const auto& stone = props[waystones[destination]];
+        const Point p = project(stone.x, stone.y);
+        const Point hero = project(player.x, player.y);
+        const float dx = p.x - hero.x, dy = p.y - hero.y;
+        const float size = std::max(std::abs(dx), std::abs(dy));
+        const float t = minimapOverviewShown ? 1.f : std::min(1.f, 72.f / std::max(1.f, size));
+        const Point mark{hero.x + dx * t, hero.y + dy * t};
+        const float radius = 5 + std::sin(time * 3);
+        r.Line({mark.x - radius, mark.y}, {mark.x + radius, mark.y}, 2, gold);
+        r.Line({mark.x, mark.y - radius}, {mark.x, mark.y + radius}, 2, gold);
+    }
     if (player.IsVisible())
     {
         const Point p = project(player.x, player.y);
@@ -1642,12 +1921,52 @@ void LevelOne::DrawMenus(Renderer& r)
     }
 }
 
+void LevelOne::BeginEvade()
+{
+    if (evadeCooldown > 0 || attackTime > 0 || playerCast.slot >= 0 || hitReactionTime > 0 ||
+        journalOpen || talkingNpc >= 0)
+    {
+        return;
+    }
+    const float dx = float(keys['d']) - float(keys['a']);
+    const float dy = (float(keys['s']) - float(keys['w'])) / std::sin(Camera3D::Elevation);
+    const float length = std::hypot(dx, dy);
+    if (length > 0)
+    {
+        aimX = dx / length;
+        aimY = dy / length;
+    }
+    playerVisualYaw = std::atan2(-aimX, -aimY);
+    playerTransition = LocomotionTransition::None;
+    playerTransitionDuration = 0;
+    evadeTime = EvadeDuration;
+    evadeCooldown = EvadeDelay;
+    attackChainTime = 0;
+    Profile::Event("player_evade", "clip=EvadeStep");
+}
+
+void LevelOne::AdvanceEvade(float dt)
+{
+    const float start = 1 - evadeTime / EvadeDuration;
+    evadeTime = std::max(0.f, evadeTime - dt);
+    const float end = 1 - evadeTime / EvadeDuration;
+    const float distance = 1.1f * (std::cos(Pi * start) - std::cos(Pi * end));
+    const int steps = std::max(1, int(std::ceil(distance / .12f)));
+    for (int i = 0; i < steps; ++i)
+    {
+        Move(player.x, player.y, aimX * distance / steps, aimY * distance / steps);
+    }
+    movement = 0;
+    playerWasMoving = false;
+}
+
 void LevelOne::UpdatePlayer(float dt)
 {
     PROFILE_SCOPE(Player);
     hurtTime = std::max(0.f, hurtTime - dt);
     hitReactionTime = std::max(0.f, hitReactionTime - dt);
     attackCooldown = std::max(0.f, attackCooldown - dt);
+    evadeCooldown = std::max(0.f, evadeCooldown - dt);
     attackChainTime = std::max(0.f, attackChainTime - dt);
     const bool usingSkill = playerCast.slot >= 0;
     UpdatePlayerSkills(dt);
@@ -1660,9 +1979,15 @@ void LevelOne::UpdatePlayer(float dt)
     {
         step.remaining = std::max(0.f, step.remaining - dt);
     }
+    if (evadeTime > 0)
+    {
+        AdvanceEvade(dt);
+        return;
+    }
     float sx = (keys['d'] ? 1.f : 0) - (keys['a'] ? 1.f : 0);
     float sy = (keys['s'] ? 1.f : 0) - (keys['w'] ? 1.f : 0);
-    float dx = sx + 2 * sy, dy = -sx + 2 * sy, length = std::hypot(dx, dy);
+    const float dx = sx, dy = sy / std::sin(Camera3D::Elevation);
+    const float length = std::hypot(dx, dy);
     float oldX = player.x, oldY = player.y;
     const float previousYaw = std::atan2(-aimX, -aimY);
     if (length > 0)
@@ -1690,8 +2015,15 @@ void LevelOne::UpdatePlayer(float dt)
         float speed = attackTime > 0 ? stats.rules.attackMoveSpeed : stats.rules.moveSpeed;
         Move(player.x, player.y, aimX * speed * dt, aimY * speed * dt);
     }
+    else if (attackTime <= 0 && hitReactionTime <= 0 && movement > .05f &&
+             (playerWasMoving || playerTransition == LocomotionTransition::StopRun))
+    {
+        // Integrate the short braking tail without re-entering the run cycle.
+        const float glide = .13f * movement * (1 - std::exp(-12 * dt));
+        Move(player.x, player.y, aimX * glide, aimY * glide);
+    }
     float moved = std::hypot(player.x - oldX, player.y - oldY);
-    const bool moving = moved > .001f;
+    const bool moving = length > 0 && moved > .001f;
     movement += ((moving ? 1.f : 0.f) - movement) * (1 - std::exp(-dt * 12));
     phase += moved * 4;
     if (moving)
@@ -1756,6 +2088,7 @@ void LevelOne::UpdatePlayer(float dt)
 
 void LevelOne::ResetPlayerMotion()
 {
+    evadeTime = evadeCooldown = 0;
     playerVisualYaw = attackTime > 0 ? std::atan2(-attackAimX, -attackAimY)
                                     : std::atan2(-aimX, -aimY);
     playerTransition = LocomotionTransition::None;

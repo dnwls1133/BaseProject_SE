@@ -634,6 +634,7 @@ void WorldRenderer3D::Render(GLuint target, const Camera3D& camera, float time,
                        camera.viewProjection.m);
     glUniformMatrix4fv(glGetUniformLocation(shader, "lightMatrix"), 1, GL_FALSE, light.m);
     glUniform3f(glGetUniformLocation(shader, "viewDirection"), view.x, view.y, view.z);
+    glUniform2f(glGetUniformLocation(shader, "dayCycle"), camera.daylight, camera.twilight);
     glUniform4f(glGetUniformLocation(shader, "sunHalf"), sunHalf.x, sunHalf.y, sunHalf.z,
                 Dot(view, sunHalf));
     glUniform3f(glGetUniformLocation(shader, "focus"), camera.target.x, camera.target.y,

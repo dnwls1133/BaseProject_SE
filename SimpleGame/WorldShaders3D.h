@@ -76,6 +76,11 @@ void main()
     clipBounds = instanceClip;
     material = int(instanceMaterial < 0.0 ? surface.w : instanceMaterial);
     vec4 world = model * vec4(localPosition, 1.0);
+    if (material == 6)
+    {
+        float gust = sin(dot(world.xz, vec2(.86, .44)) - time * 2.3);
+        world.x += uvLayer.y * (.055 * gust + .022 * sin(world.z * 3.8 - time * 4.1));
+    }
     if (material == 8)
     {
         response.x = position.y + .5;
@@ -146,7 +151,7 @@ flat in int material;
 
 void main()
 {
-    if (material == 7 || material == 8 || material == 11 || color.a < .8)
+    if (material == 6 || material == 7 || material == 8 || material == 11 || color.a < .8)
     {
         discard;
     }
@@ -170,6 +175,7 @@ in vec2 response;
 uniform vec3 viewDirection;
 uniform vec4 sunHalf;
 uniform vec3 focus;
+uniform vec2 dayCycle;
 uniform int lampCount;
 uniform vec4 lampPosition[8];
 uniform vec3 lampColor[8];
@@ -239,8 +245,10 @@ void main()
     {
         resourceBase *= texture(baseColorMaps, textureCoord).rgb;
     }
-    float fog = smoothstep(28.0, 82.0, length(worldPosition.xz - focus.xz)) * .48;
-    vec3 fogColor = vec3(.10, .115, .12);
+    float distanceToHero = length(worldPosition.xz - focus.xz);
+    float fog = smoothstep(7.0, 27.0, distanceToHero) * .31;
+    vec3 fogColor = mix(vec3(.093, .148, .21), vec3(.27, .34, .35), dayCycle.x);
+    fogColor += vec3(.16, .055, .02) * dayCycle.y;
     if (material == 8 || material == 11)
     {
         float pulse = .5 + .5 * sin(time * 5.0 + worldPosition.y * 4.0);
@@ -378,9 +386,15 @@ void main()
     float alpha = roughness * roughness;
     float geometryRoughness = roughness + 1.0;
     vec2 ggx = vec2(alpha * alpha, geometryRoughness * geometryRoughness * .125);
-    vec3 directSun = vec3(.89, .83, .72) * visibility;
+    vec3 sunTint = mix(vec3(.39, .55, .79), vec3(1.02, .92, .75), dayCycle.x);
+    sunTint += vec3(.38, .078, -.098) * dayCycle.y;
+    // Slow, world-anchored cloud shadows. Keep local lamps independent.
+    vec2 drift = ground * .19 + vec2(-.054, .031) * time;
+    float cloud = sin(drift.x + sin(drift.y)) + .57 * sin(drift.y * 1.83 - drift.x * .68);
+    vec3 directSun = sunTint * visibility * mix(1.0, .76, smoothstep(.12, 1.38, cloud));
     float skyWeight = .5 + .5 * geometricNormal.y;
     vec3 ambient = mix(vec3(.34, .319, .295), vec3(.48, .54, .59), skyWeight);
+    ambient *= mix(vec3(.68, .82, 1.04), vec3(.97, 1.0, .98), dayCycle.x);
     vec3 lighting = ambient + directSun * sunNl;
     vec3 specular = directSun * ggxSpecular(n, sunHalf.xyz, sunHalf.w, nv, sunNl, f0, ggx);
     if (color.a < .99)
@@ -438,6 +452,10 @@ void main()
                       sin(worldPosition.z * 4.0 + time * .3);
         result *= .82 + .18 * smoothstep(-.2, .4, veins);
     }
+    // Cool edge light separates silhouettes from warm stone, even in shade.
+    float edge = 1.0 - clamp(dot(geometricNormal, view), 0.0, 1.0);
+    float backlight = max(0.0, dot(geometricNormal, vec3(.48, .52, -.70)));
+    result += vec3(.12, .19, .24) * edge * edge * backlight;
     outputColor = vec4(mix(result, fogColor, fog), 1.0);
 }
 )GLSL";

@@ -29,6 +29,7 @@ enum class Material
     Wood = 3,
     Cloth = 4,
     Paving = 5,
+    Grass = 6,
     Water = 7,
     Flame = 8,
     Organic = 9,

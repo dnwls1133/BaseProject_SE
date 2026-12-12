@@ -581,6 +581,7 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
         loaded.Enemy(id);
     }
     bool shrine = false;
+    std::set<std::string> waystoneTitles;
     for (const auto& prop : loaded.placements)
     {
         const auto& type = loaded.Prop(prop.id);
@@ -589,6 +590,11 @@ void LevelData::Load(const std::string& root, const std::string& relative, const
                     std::hypot(prop.x - loaded.startX - .5f, prop.y - loaded.startY - .5f) > 3,
                 path + ": blocking prop overlaps spawn");
         shrine = shrine || type.role == "shrine";
+        if (type.role == "shrine" && !prop.title.empty())
+        {
+            Require(waystoneTitles.insert(prop.title).second,
+                    path + ": duplicate waystone title " + prop.title);
+        }
     }
     Require(shrine, path + ": rest shrine required");
     for (const auto& patch : loaded.patches)

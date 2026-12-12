@@ -30,7 +30,7 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
     const int endX = std::min(cx + ChunkSize, map.Width);
     const int endZ = std::min(cz + ChunkSize, map.Height);
     mesh->minimum = {float(cx), -.65f, float(cz)};
-    mesh->maximum = {float(endX), .65f, float(endZ)};
+    mesh->maximum = {float(endX), 1.f, float(endZ)};
     mesh->vertices.reserve(6 * (endX - cx) * (endZ - cz));
 
     for (int z = cz; z < endZ; ++z)
@@ -51,7 +51,6 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
             }
             const unsigned hash =
                 (unsigned(x) * 73856093u) ^ (unsigned(z) * 19349663u) ^ map.seed;
-            const float variation = water ? 1.f : .87f + float(hash % 19) * .01f;
             const bool stone = tile == 1 || tile == 4;
             const float kind = water ? float(Material::Water)
                                 : stone  ? float(Material::Paving)
@@ -93,6 +92,14 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
                 const Vec3 normal = Normalize(Cross(p1 - p0, p2 - p0));
                 for (Vec3 pos : {p0, p1, p2})
                 {
+                    // Continuous pigment and contact shade shared across chunk edges.
+                    const int px = int(pos.x), pz = int(pos.z);
+                    const int walls = int(map.Tile(px, pz) == 0) + int(map.Tile(px - 1, pz) == 0) +
+                                      int(map.Tile(px, pz - 1) == 0) +
+                                      int(map.Tile(px - 1, pz - 1) == 0);
+                    const float stain = std::sin(pos.x * .46f + pos.z * .21f) *
+                                        std::cos(pos.z * .69f - pos.x * .22f);
+                    const float variation = water ? 1.f : 1.f + stain * .14f - walls * .105f;
                     Vertex3D vertex{pos, normal, tint.r * variation, tint.g * variation,
                                     tint.b * variation, kind};
                     if (water)
@@ -104,13 +111,38 @@ std::shared_ptr<Geometry3D> Terrain3D::BuildChunk(const RandomLevelMap& map, int
                     }
                     else if (layer >= 0)
                     {
-                        vertex.uvLayer = {pos.x * .5f, pos.z * .5f, float(layer)};
+                        const float warp = stone ? .01f : .12f;
+                        vertex.uvLayer = {pos.x * .5f + warp * std::sin(pos.z * .75f),
+                                          pos.z * .5f + warp * std::cos(pos.x * .61f),
+                                          float(layer)};
                     }
                     mesh->vertices.push_back(vertex);
                 }
             };
             tri(a, d, b);
             tri(b, d, e);
+            // Batch small wind-blown tufts with the terrain. No per-blade actors.
+            if (tile == 3 && hash % 5u < 2u)
+            {
+                const float gx = x + .25f + ((hash >> 8) & 255u) / 510.f;
+                const float gz = z + .25f + ((hash >> 16) & 255u) / 510.f;
+                const float root = Height(gx, gz) - .026f;
+                const Vec3 tip = region.style == 5 ? Vec3{.54f, .23f, .16f}
+                                 : region.style == 3 ? Vec3{.28f, .54f, .44f}
+                                                     : Vec3{.52f, .54f, .28f};
+                const Vec3 up{0, .8f, .6f};
+                const float grass = float(Material::Grass);
+                for (int blade = -2; blade <= 2; ++blade)
+                {
+                    const float tx = gx + blade * .056f;
+                    const float tz = gz + (blade % 2) * .08f;
+                    const float rise = .23f + ((hash >> (blade + 3)) & 15u) * .012f;
+                    mesh->vertices.push_back({{tx - .033f, root, tz}, up, .09f, .10f, .07f, grass});
+                    mesh->vertices.push_back({{tx + .033f, root, tz}, up, .09f, .10f, .07f, grass});
+                    mesh->vertices.push_back({{tx + blade * .06f, root + rise, tz - .07f},
+                                              up, tip.x, tip.y, tip.z, grass, {0, 1, -1}});
+                }
+            }
         }
     }
     return mesh;
@@ -121,25 +153,24 @@ void Terrain3D::Draw(Renderer& r, const RandomLevelMap& map)
     PROFILE_SCOPE(Ground);
     static constexpr float Margin = 240;
     const auto& camera = r.Camera();
-    // The fixed quarter-view camera projects a rectangle on the ground. Use a
-    // conservative square first, then the same projected bounds as other meshes.
-    const float reach =
-        (float(camera.width + camera.height) * .5f + 2 * Margin) / camera.pixelsPerUnit * 2 + 4;
+    const float reachX = (camera.width * .5f + Margin) / camera.pixelsPerUnit + 2;
+    const float reachZ = (camera.height * .5f + Margin) /
+                             (camera.pixelsPerUnit * std::sin(Camera3D::Elevation)) + 3;
     const auto index = [](float position, int dimension)
     {
         return std::clamp(int(std::floor(position / ChunkSize)), 0, (dimension - 1) / ChunkSize);
     };
-    const int left = index(camera.target.x - reach, map.Width);
-    const int right = index(camera.target.x + reach, map.Width);
-    const int top = index(camera.target.z - reach, map.Height);
-    const int bottom = index(camera.target.z + reach, map.Height);
+    const int left = index(camera.target.x - reachX, map.Width);
+    const int right = index(camera.target.x + reachX, map.Width);
+    const int top = index(camera.target.z - reachZ, map.Height);
+    const int bottom = index(camera.target.z + reachZ, map.Height);
     for (int z = top; z <= bottom; ++z)
     {
         for (int x = left; x <= right; ++x)
         {
             const int cx = x * ChunkSize, cz = z * ChunkSize;
             const Vec3 minimum{float(cx), -.65f, float(cz)};
-            const Vec3 maximum{float(std::min(cx + ChunkSize, map.Width)), .65f,
+            const Vec3 maximum{float(std::min(cx + ChunkSize, map.Width)), 1.f,
                                float(std::min(cz + ChunkSize, map.Height))};
             if (!camera.Visible(minimum, maximum, Margin))
             {

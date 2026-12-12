@@ -484,6 +484,16 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
                 pose.actionClip = npc.movement > .02f ? "CarryWalk" : "CarryIdle";
                 pose.actionPhase = -1;
             }
+            else if (life && npc.movement < .04f && !society.IsHive(int(citizen.index)) &&
+                     (pose.activity == 1 ||
+                      (pose.activity != 0 && life->task == WorldSociety::LifeTask::Meet) ||
+                      (life->task == WorldSociety::LifeTask::Patrol && npc.wildTarget < 0 &&
+                       npc.action != WorldSociety::Action::Combat &&
+                       npc.action != WorldSociety::Action::Flee)))
+            {
+                pose.actionClip = "Duty";
+                pose.actionPhase = -1;
+            }
         }
         Vec3 position{npc.x, Terrain3D::Height(npc.x, npc.y), npc.y};
         meshCache3D.Draw(r, CitizenModel(npc), position, npc.yaw, .94f, pose);
@@ -524,7 +534,7 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         const bool focused = int(citizen.index) == focusedNpc && talkingNpc < 0 && !journalOpen;
         const bool showing = npc.ShowingSkill();
         const bool showingMagic = showing && society.NpcMagic(npc.attackPattern);
-        if (distance < 6 && talkingNpc < 0 && !journalOpen && !paused && !statPanel)
+        if (focused && !fighting && !paused && !statPanel)
         {
             if (const auto* order = society.ActiveEconomyOrder(int(citizen.index)))
             {
@@ -552,8 +562,9 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
         {
             return;
         }
-        r.Rect(p.x - 25, p.y - 92, 50, 5, Color(.08f, .07f, .06f));
-        r.Rect(p.x - 24, p.y - 91, 48 * npc.health / 100, 3, faction.color);
+        const float barY = Project(npc.x, npc.y, 90, r).y - 8;
+        r.Rect(p.x - 25, barY, 50, 5, Color(.08f, .07f, .06f));
+        r.Rect(p.x - 24, barY + 1, 48.f * npc.health / 100, 3, faction.color);
         if (focused || selected || showingMagic)
         {
             const std::string label = npc.name + " · " + society.CivicRankName(npc.socialRank) +
@@ -576,12 +587,12 @@ void LevelOne::DrawCitizen(Renderer& r, const Citizen& citizen, ActorPass pass)
             const float skillWidth = skill.empty() ? 0 : r.TextWidth(skill, 14);
             const float width = std::max(nameWidth, skillWidth);
             const float extra = skill.empty() ? 0 : 19.f;
-            r.Rect(p.x - width * .5f - 8, p.y - 123 - extra, width + 16, 27 + extra,
+            r.Rect(p.x - width * .5f - 8, barY - 31 - extra, width + 16, 27 + extra,
                    Color(.035f, .04f, .045f, .93f));
-            r.Text(p.x - nameWidth * .5f, p.y - 102 - extra, label, Color(.94f, .9f, .78f), 17);
+            r.Text(p.x - nameWidth * .5f, barY - 10 - extra, label, Color(.94f, .9f, .78f), 17);
             if (!skill.empty())
             {
-                r.Text(p.x - skillWidth * .5f, p.y - 102, skill, Color(.92f, .73f, .44f), 14);
+                r.Text(p.x - skillWidth * .5f, barY - 10, skill, Color(.92f, .73f, .44f), 14);
             }
             if (focused)
             {

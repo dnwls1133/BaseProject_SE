@@ -1,6 +1,6 @@
 version 1
 title "성혈의 변경 · 다섯 방향의 전선"
-introduction "북부 수문 · 동부 검문과 검역 · 중앙 교역 · 서부 피난촌 · 남부 난민과 관측 거점. M 전체 지도 · F 주민 대화 · J 세계 기록."
+introduction "북부 수문촌 · 동쪽 물가에 첫 기억의 제단이 있습니다. E 개방 · G 목적지 순환 · V 제단 이동 · M 전체 지도"
 size 990 990
 start 483 101
 enemies enemies.actors
@@ -18,7 +18,7 @@ region growth 5 "군체 심장림" 715 474 32 30 .26 .29 .23 .25 .105 .14 .43 .2
 region burial 2 "변이자의 묘역" 174 706 32 30 .29 .28 .22 .16 .21 .19 .39 .40 .34 .12 0
 region redfield 5 "핏빛 산란지" 483 725 32 30 .27 .29 .23 .25 .105 .14 .43 .23 .27 .14 0
 region shallows 3 "침수된 군체 둥지" 841 706 32 30 .23 .29 .26 .105 .24 .25 .36 .45 .43 .15 0
-place shrine 181.48 474.38 1 1
+lore shrine 181.48 474.38 1 1 "피난민의 불씨" "서쪽 문은 마지막 피난민이 들어온 뒤에도 열려 있었다."
 place arch 172.06 459.04 1.2 1
 place pillar 162.64 462.11 1 1
 place wall 190.9 459.04 .9 -1
@@ -259,7 +259,7 @@ scatter marsh_reeds 521 124 13 9 20 2
 place blood_observatory 250.52 83.36 1.2 1
 place blood_observatory 272.95 84.76 .85 -1
 place arch 235.11 94.58 1 -1
-place shrine 265.94 105.79 .9 1
+lore shrine 265.94 105.79 .9 1 "수몰된 서고" "물에 잠긴 장부가 오늘 죽은 이의 이름을 받아 적는다."
 place ledger_table 250.52 115.61 .8 1
 place wall 278.55 114.2 1 1
 place pillar 282.77 107.2 .9 -1
@@ -285,7 +285,7 @@ place union_storehouse 826.39 460.42 1.2 1
 place ration_board 855.84 466.02 .9 1
 place arch 819.38 481.45 1.1 1
 place brazier 851.63 484.25 1 1
-place shrine 832.01 484.25 1 1
+lore shrine 832.01 484.25 1 1 "소금길 등불" "소금 포대 안에서 바다 대신 심장 소리가 난다."
 place supply_crate 855.84 487.04 1 -1
 place fence 829.19 450.6 1 1
 place fence 833.4 453.41 1 -1
@@ -307,7 +307,7 @@ place blood_observatory 826.39 228.38 1.2 1
 place ledger_table 855.84 233.99 .9 1
 place pillar 819.38 249.41 1.1 1
 place brazier 851.63 252.22 1 1
-place shrine 832.01 252.22 1 1
+lore shrine 832.01 252.22 1 1 "유리습지" "검역관은 거울에 비친 사람의 수를 세지 말라고 했다."
 place supply_crate 855.84 255.01 1 -1
 scatter wild_rock 886 198 28 20 27 5
 scatter marsh_reeds 792 295 25 18 30 3
@@ -323,7 +323,7 @@ place union_storehouse 468.67 866.47 1.2 1
 place ration_board 498.12 872.07 .9 1
 place arch 461.66 887.5 1.1 1
 place brazier 493.92 890.3 1 1
-place shrine 474.28 890.3 1 1
+lore shrine 474.28 890.3 1 1 "흑교의 맹세" "다리를 건넌 아이는 강 건너 어머니의 꿈을 꾸었다."
 place supply_crate 498.12 893.1 1 -1
 scatter dead_tree 528 836 28 20 27 5
 scatter marsh_reeds 434 933 25 18 30 3
@@ -339,14 +339,14 @@ place blood_observatory 139.97 866.47 1.2 1
 place ledger_table 169.4 872.07 .9 1
 place pillar 132.96 887.5 1.1 1
 place brazier 165.21 890.3 1 1
-place shrine 145.57 890.3 1 1
+lore shrine 145.57 890.3 1 1 "침묵의 눈" "별이 사라진 자리에 눈꺼풀 같은 선이 남았다."
 place supply_crate 169.4 893.1 1 -1
 scatter wild_rock 199 836 28 20 27 5
 scatter marsh_reeds 105 933 25 18 30 3
 scatter blighted_tree 211 922 22 18 26 4
 scatter debris 3 771 33 25 24 4
 
-place shrine 491.11 101.59 .9 1
+lore shrine 491.11 101.59 .9 1 "북부 수문" "물을 가두자 하류의 목소리가 우리 안에서 들렸다."
 
 # Waterline ruins on the archive approach. The stone markers flank the road.
 patch 2 254 46 9 8
@@ -698,7 +698,7 @@ patch 1 659 375 14 10
 patch 1 346 986 18 10
 place pillar 656.77 371.37 1.1 1
 place arch 659.58 379.78 1.05 -1
-place shrine 665.18 375.58 .95 1
+lore shrine 665.18 375.58 .95 1 "무명 기사의 묘" "빈 갑옷 속에 아직도 누군가의 체온이 남아 있다."
 lore debris 663.78 376.97 1 1 "남쪽 범람원의 묘비 받침" "나르는 수레가 닿지 못했다. 물이 빠질 때까지 이름을 부르고 흙 아래 묻힌 사람이 어느 쪽에서도 대답하지 않기를 기다렸다."
 place wall 338.31 986 1.1 -1
 place wall 343.92 986 .9 1
@@ -740,14 +740,23 @@ scatter wild_rock 539 986 38 23 28 5
 
 # Ridge and salt road meet at the isolated survey cairn
 # Square frontier loops and settlement avenues
-road 483 97 372 97 3
-road 372 97 261 97 3
+road 483 97 454 97 3
+road 454 97 420 112 2
+road 420 112 392 123 2
+road 392 123 368 117 2
+road 368 117 342 94 2
+road 342 94 313 86 2
+road 313 86 284 97 2
+road 284 97 261 97 3
 road 261 97 251 169 3
 road 251 169 242 242 3
 road 242 242 363 242 3
 road 363 242 483 242 3
-road 483 242 483 169 3
-road 483 169 483 97 3
+road 483 242 483 218 3
+road 483 218 502 188 2
+road 502 188 495 162 2
+road 495 162 483 140 2
+road 483 140 483 97 3
 road 242 242 208 358 3
 road 208 358 174 474 3
 road 174 474 329 474 3
@@ -833,3 +842,86 @@ place blood_observatory 137.5 863.5 1.15 1
 place blood_observatory 173.5 897.5 1.1 -1
 lore debris 139.5 866.5 .9 1 "침묵 관측 기록실" "관측 기록과 약재를 연구회 마을에 전하는 남서부 연구 거점."
 lamp brazier 172.5 863.5 .9 1 1.25 .76 .34
+
+# Sluice quay. The processional path remains open between the lamps.
+patch 2 496 105 6 5
+patch 2 500 111 6 8
+patch 1 491 102 2 2
+lamp brazier 479.5 99.5 .8 1 1.48 .59 .2
+lamp brazier 487.5 99.5 .8 -1 1.48 .59 .2
+place pillar 478.5 98.5 .9 1
+place pillar 488.5 98.5 1.1 -1
+place cart 475.5 104.5 1 -1
+place supply_crate 476.5 105.5 .8 1
+place marsh_reeds 492.1 104.6 1 1
+place marsh_reeds 493.7 105.3 .8 -1
+place marsh_reeds 491.2 106.4 1.2 1
+place dead_tree 494.5 100.5 1.1 -1
+place meadow_grass 478.9 100.8 .8 1
+place meadow_grass 487.4 100.3 1.1 -1
+
+# West fork, a flooded cloister between the fortress and the refugee road.
+road 242 242 276 274 2
+road 276 274 289 320 1
+road 289 320 324 351 1
+road 324 351 364 368 2
+road 364 368 409 414 2
+road 409 414 483 474 2
+road 324 351 303 389 1
+road 303 389 329 474 1
+patch 2 317 348 15 10
+patch 1 324 351 6 5
+lore shrine 324.5 351.5 1 1 "흰종 회랑" "물속의 종이 울릴 때마다 벽에 새긴 이름 하나가 지워진다."
+place arch 324.5 347.5 1.25 1
+place pillar 320.5 349.5 1 -1
+place pillar 328.5 349.5 1 1
+lamp brazier 326.5 352.5 .8 1 .3 .94 1.4
+place marsh_reeds 319.7 353.5 1 1
+place marsh_reeds 317.3 353.9 .9 -1
+place statue 313.5 346.5 1.25 1
+
+# Central market and the old knight road.
+patch 1 490 468 4 4
+lore shrine 490.5 468.5 1.1 1 "저울의 광장" "상인은 목숨의 무게를 달고, 저울은 언제나 같은 곳을 가리켰다."
+place supply_crate 493.5 466.5 .85 1
+lamp brazier 488.5 466.5 .9 1 1.45 .66 .23
+road 599 474 625 424 2
+road 625 424 665 375 1
+road 665 375 688 335 1
+road 688 335 662 242 2
+road 665 375 728 391 1
+road 728 391 778 474 1
+place grave 661.5 373.5 .9 -1
+place grave 662.5 372.5 1 1
+place grave 664.5 371.5 .8 1
+place dead_tree 668.5 373.5 1.25 -1
+
+# Southern caravan split and the hive's drowned nursery.
+road 174 590 244 576 2
+road 244 576 292 597 2
+road 292 597 342 622 1
+road 342 622 392 608 1
+road 392 608 483 599 2
+road 342 622 329 715 1
+patch 1 342 622 5 4
+lore shrine 342.5 622.5 1 1 "잿빛 역참" "짐마차의 바퀴 자국은 남쪽으로 이어졌지만 발자국은 돌아왔다."
+place cart 338.5 620.5 1.1 -1
+place supply_barrel 339.5 619.5 .8 1
+place corpse 340.5 622.5 1 1
+place fence 345.5 619.5 1 -1
+lamp brazier 344.5 623.5 .9 1 1.5 .48 .18
+road 483 599 531 566 2
+road 531 566 581 570 1
+road 581 570 624 606 1
+road 624 606 654 650 1
+road 654 650 696 696 2
+road 624 606 706 585 1
+patch 2 620 613 12 9
+patch 1 624 606 4 3
+lore shrine 624.5 606.5 1 1 "잠든 산실" "알껍질마다 안쪽에서 긁어 쓴 기도문이 있다."
+place fungal 627.5 602.5 1.25 1
+place hive_eggs 626.5 603.5 1 -1
+place hive_eggs 621.5 608.5 .8 1
+place blighted_tree 619.5 605.5 1.2 1
+place roots 622.5 603.5 1.1 -1
+place marsh_reeds 624.2 610.3 .9 1

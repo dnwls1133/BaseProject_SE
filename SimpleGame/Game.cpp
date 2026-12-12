@@ -527,7 +527,7 @@ void Game::Render(Renderer& r)
 
     camera3D.Update({cx, Terrain3D::Height(cx, cy) + .6f, cy}, r.Width(), r.Height());
     r.UseWorld3D(camera3D);
-    scene.Render(r, time, {(cx - cy) * 32 - r.Width() * .5f, (cx + cy) * 16 - r.Height() * .49f});
+    scene.Render(r, time, {0, 0});
 }
 
 void Game::DrawUI(Renderer& r)
@@ -686,8 +686,8 @@ void Game::UpdatePlayer(float dt)
             {
                 facing = sx > 0 ? 1.f : -1.f;
             }
-            // Inverse isometric projection: W/S remain vertical on screen.
-            float dx = sx + 2 * sy, dy = -sx + 2 * sy, n = std::sqrt(dx * dx + dy * dy);
+            float dx = sx, dy = sy / std::sin(Camera3D::Elevation);
+            const float n = std::hypot(dx, dy);
             dx = dx / n * 3.8f * dt;
             dy = dy / n * 3.8f * dt;
             if (!Blocked(player.x + dx, player.y))
